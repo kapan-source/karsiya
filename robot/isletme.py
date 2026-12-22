@@ -18,7 +18,7 @@ def main():
     c = duckdb.connect(); c.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
     c.execute(f"""CREATE TABLE p AS SELECT names.primary ad, basic_category k, confidence g, (bbox.xmin+bbox.xmax)/2 x, (bbox.ymin+bbox.ymax)/2 y, operating_status d
       FROM read_parquet('s3://overturemaps-us-west-2/release/{R[-1]}/theme=places/type=place/*', hive_partitioning=1)
-      WHERE bbox.xmin BETWEEN 27.95 AND 29.96 AND bbox.ymin BETWEEN 40.79 AND 41.6 AND confidence>=0.5""")
+      WHERE bbox.xmin BETWEEN 27.95 AND 29.96 AND bbox.ymin BETWEEN 40.79 AND 41.6 AND confidence>=0.2""")
     P = c.execute("SELECT ad,k,g,x,y FROM p WHERE ST_Contains(ST_GeomFromGeoJSON(?), ST_Point(x,y)) AND coalesce(d,'open')<>'permanently_closed' ORDER BY g DESC", [il]).fetchall(); print('ham', len(P))
     kova = collections.defaultdict(list)
     for a, ilce, y, x in json.load(open('otobus.json'))['durak'].values(): kova[int(y * 50), int(x * 50)].append((y, x, ilce.replace('ADALAR', 'Adalar')))
