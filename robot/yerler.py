@@ -65,7 +65,7 @@ def main():
         if i not in I: I.append(i)
         return I.index(i)
     out = {'t': time.strftime('%Y-%m-%d'), 'kaynak': '© OpenStreetMap katkıcıları (ODbL)', 'kat': KAT, 'ilce': I,
-           'y': [[a, no(ilce(y, x)), k, round(y * 1e4), round(x * 1e4)] + ([es] if es else []) for a, k, y, x, es in S]}
+           'y': [[a, no(ilce(y, x)), k, round(y * 1e4), round(x * 1e4)] + ([es] if es else []) for a, k, y, x, es in S if 40.75 < y < 41.7 and 27.9 < x < 29.98]}
     eski = 0
     for ad in ('yerler.json', 'yerler2.json'):
         try: eski += len(json.load(open(ad))['y'])
