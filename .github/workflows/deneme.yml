@@ -21,9 +21,15 @@ jobs:
           def z(*a):
               for l in ' '.join(map(str,a)).split('\n'):print('ZZ',l[:700])
           s,t=g('/RouteDetail',{'hkod':'16D'})
-          for m in re.finditer(r'RouteStation/(GetAllRoute|GetStationForRoute|GetScheduledDepartureTimes|GetLineStatus|GetSearchItems)',t):z('#####',m[1]);z(re.sub(r'\s+',' ',t[max(0,m.start()-250):m.start()+650]))
-          for p,d in [('GetSearchItems',{'key':'16','langid':1}),('GetAllRoute',{'rcode':'16D','langid':1}),('GetStationForRoute',{'hatkod':'16D','hatstart':'16D','langid':1}),('GetScheduledDepartureTimes',{'hatkod':'16D','langid':1})]:
-              for m in('GET','POST'):
-                  s,x=g('/tr/RouteStation/'+p,d,m);z('=====',p,m,s,len(x));z(re.sub(r'\s+',' ',x)[:650])
+          for k in('shatbasi','shatsonu','getPlanlananSeferSaati','getMetobusFrekans','hstart','hend','hkod'):
+              for m in list(re.finditer(r'(var|let|const)\s+'+k+r'\b',t))[:2]:z('VAR',k,re.sub(r'\s+',' ',t[m.start():m.start()+400]))
+          s,x=g('/tr/RouteStation/GetSearchItems',{'key':'16','langid':1});L=json.loads(x)['list'];z('N',len(L),'hat',sum(not e['Stationcode'] for e in L));z(*[json.dumps(e,ensure_ascii=False) for e in L if e['Stationcode']][:4])
+          for k in('A','','KADIKÖY'):
+              s,x=g('/tr/RouteStation/GetSearchItems',{'key':k,'langid':1})
+              try:L=json.loads(x)['list'];z('key',repr(k),len(L),sum(not e['Stationcode'] for e in L),len({e['Code'] for e in L}))
+              except Exception as e:z('key',repr(k),s,x[:200])
+          s,t=g('/StationDetail',{'dkod':'284711','stationname':'x'});z('STATION',s,len(t))
+          for m in re.finditer(r'RouteStation/(\w+)',t):z('#####',m[1]);z(re.sub(r'\s+',' ',t[max(0,m.start()-150):m.start()+450]))
+          for m in list(re.finditer(r'(?i)(enlem|boylam|latitude|longitude|lat\b|lng\b|41\.\d{4}|40\.\d{4}|29\.\d{4})',t))[:12]:z('KOORD',re.sub(r'\s+',' ',t[max(0,m.start()-80):m.start()+120]))
           P
           python3 a.py
