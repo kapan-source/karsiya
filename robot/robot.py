@@ -45,6 +45,8 @@ async def kos(g, sayac=SAYI):
     if len(yer) < 100: HATA.append(f'Yer listesi eksik: {len(yer)}')
     await g.fill('#to', ''); await g.click('#to'); await g.keyboard.type('itü ayazağa', delay=50); await g.wait_for_timeout(6000)
     if 'Kampüs' not in await g.inner_text('#ont'): HATA.append('Yer önerisi çıkmıyor: itü ayazağa')
+    await g.fill('#to', ''); await g.keyboard.type('media markt', delay=50); await g.wait_for_timeout(5000)
+    if await g.locator('#ont li[data-i]').count() < 3: HATA.append('İşletme önerisi çıkmıyor: media markt')
     r = random.Random(datetime.datetime.now().strftime('%Y%m%d%H'))
     for i in range(sayac):
         a, b = r.sample(yer, 2); s = r.choice([r.randrange(6, 23)] * 5 + [r.randrange(0, 6)])

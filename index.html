@@ -343,19 +343,24 @@ const acil=k=>{if(!UNIR.test(k))return k;const z=k;for(const[a,u]of UNIV){if(z.i
 const uzak=p=>Math.hypot((p[0]-41.03)*111,(p[1]-29)*84);
 function yerKur(Js,temel,fold){const L=[...OZELYER,...temel].map(x=>{const k=acil(sade(x.n,fold));return{n:x.n,p:x.p,a:x.a,i:x.i,k,h:k,w:x.w??0,b:1}});
   for(const J of Js||[]){if(!J.hazir){const Y=J.y.filter(y=>!yerSil(y)),T=temizle(Y.map(y=>y[0]+(y[5]?' '+y[5]:'')).join('\n'),fold).split('\n'),E={};
-      J.hazir=Y.map(([ad,i,t,y,x],s)=>{const k=acil(' '+T[s].trim()+' '),e=E[i*99+t]??=sade(J.ilce[i]+' '+J.kat[t],fold).slice(1),p=[y/1e4,x/1e4];return{n:ad,p,a:[J.ilce[i],J.kat[t]].filter(Boolean).join(', '),i:J.ilce[i],t,k,h:k+e,w:(YAGIRLIK[t]??6)+uzak(p)*.05}})}
+      J.hazir=Y.map(([ad,i,t,y,x],s)=>{const k=acil(' '+T[s].trim()+' '),e=E[i*99+t]??=sade(J.ilce[i]+' '+J.kat[t],fold).slice(1),p=[y/1e4,x/1e4];return{n:ad,p,a:[J.ilce[i],J.kat[t]].filter(Boolean).join(', '),i:J.ilce[i],t,k,h:k+e,z:t===14||t===15,w:(YAGIRLIK[t]??6)+uzak(p)*.05}})}
     for(const x of J.hazir)L.push(x)}return L}
 const yakinYazim=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;const x=a.slice(i),y=b.slice(i);return x.slice(1)===y.slice(1)||x===y.slice(1)||x.slice(1)===y||(x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2))};
-function yerAra(L,yazi,fold,adet=7){const q=sade(yazi,fold).trim();if(q.length<2)return[];const T=q.split(' '),bit=q.replace(/ /g,'');let S=[];
-  const puan=(x,ceza)=>{let s=x.w+ceza+x.n.length*.03;if(x.k.startsWith(' '+q+' '))s-=x.k===' '+q+' '?4:3;else if(x.k.startsWith(' '+q))s-=2;for(const t of T)if(!x.k.includes(' '+t))s+=2;S.push([s-(x.b?1.5:0),x])};
+function yerAra(L,yazi,fold,adet=7,merkez){const q=sade(yazi,fold).trim();if(q.length<2)return[];const T=q.split(' '),bit=q.replace(/ /g,'');let S=[];
+  const puan=(x,ceza)=>{let s=x.w+ceza+x.n.length*.03;if(x.k.startsWith(' '+q+' '))s-=x.k===' '+q+' '?9:x.z?3.5:4;else if(x.k.startsWith(' '+q))s-=1.5;for(const t of T)if(!x.k.includes(' '+t))s+=2;if(merkez&&x.z)s+=Math.hypot((x.p[0]-merkez[0])*111,(x.p[1]-merkez[1])*84)*.08;S.push([s-(x.b?1.5:0),x])};
   for(const x of L){let ok=true;for(const t of T)if(!x.h.includes(' '+t)){ok=false;break}if(ok)puan(x,0);else if(bit.length>5&&x.k.startsWith(' '+bit))puan(x,0)}
   // "starbucks bebek": bir parça semt adıysa kalanı o semtin çevresinde ara
-  if(T.length>1&&S.length<3)for(const[yer,kal]of[[T.slice(-1),T.slice(0,-1)],[T.slice(-2),T.slice(0,-2)],[T.slice(0,1),T.slice(1)]]){if(!kal.length||!yer.length)continue;const m=L.find(x=>x.b&&x.k===' '+yer.join(' ')+' ')||L.find(x=>x.t===0&&x.k.startsWith(' '+yer.join(' ')+' '));if(!m)continue;
-    for(const x of L){if(!kal.every(t=>x.k.includes(' '+t)))continue;const u=Math.hypot((x.p[0]-m.p[0])*111,(x.p[1]-m.p[1])*84);if(u<2.5)S.push([x.w+u*3+4,x])}if(S.length)break}
+  if(T.length>1&&S.length<adet)for(const[yer,kal]of[[T.slice(-1),T.slice(0,-1)],[T.slice(-2),T.slice(0,-2)],[T.slice(0,1),T.slice(1)]]){if(!kal.length||!yer.length)continue;const m=L.find(x=>x.b&&x.k===' '+yer.join(' ')+' ')||L.filter(x=>(x.t===0||x.t===13)&&x.k.startsWith(' '+yer.join(' ')+' ')).sort((a,b)=>a.t-b.t||uzak(a.p)-uzak(b.p))[0];if(!m)continue;
+    for(const e of S)if(e[1].z&&Math.hypot((e[1].p[0]-m.p[0])*111,(e[1].p[1]-m.p[1])*84)>5)e[0]+=6;
+    for(const x of L){if(!kal.every(t=>x.k.includes(' '+t)))continue;const u=Math.hypot((x.p[0]-m.p[0])*111,(x.p[1]-m.p[1])*84);if(u<2.5)S.push([x.w+u*3+1,x])}if(S.length)break}
   if(!S.length)for(const x of L){const W=x.h.trim().split(' ');if(T.every(t=>W.some(w=>w.startsWith(t)||(t.length>4&&(yakinYazim(t,w)||yakinYazim(t,w.slice(0,t.length)))))))puan(x,3)}
   // Kapı numarası listede yoktur: numarasız sokağı öner
-  if(!S.length&&/\d/.test(q)&&T.length>1&&!T.every(t=>/^\d+$/.test(t)))return yerAra(L,T.filter(t=>!/^\d+[a-z]?$/.test(t)&&t!=='no').join(' '),fold,adet).map(x=>({...x,yaklasik:1}));
-  S.sort((a,b)=>a[0]-b[0]);const out=[];for(const[,x]of S){if(out.some(y=>fold(y.n)===fold(x.n)&&(y.a===x.a||Math.hypot(y.p[0]-x.p[0],(y.p[1]-x.p[1])*.76)<.008)))continue;out.push(x);if(out.length>=adet)break}return out}
+  if(!S.length&&/\d/.test(q)&&T.length>1&&!T.every(t=>/^\d+$/.test(t)))return yerAra(L,T.filter(t=>!/^\d+[a-z]?$/.test(t)&&t!=='no').join(' '),fold,adet,merkez).map(x=>({...x,yaklasik:1}));
+  S.sort((a,b)=>a[0]-b[0]);const out=[];for(const[,x]of S){if(out.some(y=>fold(y.n)===fold(x.n)&&((!x.z&&!y.z&&y.a===x.a)||Math.hypot(y.p[0]-x.p[0],(y.p[1]-x.p[1])*.76)<(x.z&&y.z?.0025:.008))))continue;out.push(x);if(out.length>=adet)break}return out}
+// İşletmeler: ayırt edici kelimenin baş harflerine göre küçük parçalar iner (isletme/*.json)
+function isParca(D,yazi,fold){const T=sade(yazi,fold).trim().split(' ').filter(t=>t.length>1&&!D.G.has(t)).sort((a,b)=>b.length-a.length),R=[];
+  for(const t of T){let r=null;for(let n=2;n<=t.length&&!r;n++)if(D.S.has(t.slice(0,n)))r=t.slice(0,n);if(!r&&D.S.has(t+'_'))r=t+'_';if(r&&!R.includes(r))R.push(r);if(R.length===2)break}return R}
+function isKur(D,A,fold){const T=temizle(A.map(x=>x[0]).join('\n'),fold).split('\n');return A.map(([ad,i,t,y,x],s)=>{const p=[y/1e4,x/1e4],k=acil(' '+T[s].trim()+' ');return{n:ad,p,a:[D.i[i],D.k[t]].filter(Boolean).join(', '),i:D.i[i],k,h:k+sade(D.i[i]+' '+D.k[t],fold).slice(1),z:true,w:7+uzak(p)*.05}})}
 
 // Marka|Model:motorlar. Motor: b benzin, d dizel, h hibrit, p şarjlı hibrit, e elektrik, l LPG + ad + 100 km karma tüketim (litre ya da kWh, yaklaşık)
 const ARABA_HAM=`Alfa Romeo|145/146:b1.4 8,b1.6 8.6,d1.9 6.2;147:b1.6 8.4,d1.9 JTD 6;156:b1.6 8.9,b2.0 9.6,d1.9 JTD 6.3;159:b1.8 8.6,d1.9 JTDm 6.6,d2.0 JTDm 6;Giulietta:b1.4 TB 6.8,d1.6 JTDm 5,d2.0 JTDm 5.4;Giulia:b2.0 8,d2.2 5.7;MiTo:b1.4 6.6,d1.3 JTDm 4.7;GT:b2.0 9.4,d1.9 JTD 6.5;Stelvio:b2.0 9,d2.2 6.4;Tonale:h1.5 6.4,p1.3 PHEV 5,d1.6 5.8;Junior:h1.2 5.4,eElektrik 16.5
@@ -850,22 +855,33 @@ const yerAl=async f=>{const r=await fetch((location.protocol==='https:'?'':'http
 // Önce önemli yerler, arkadan sokak ve dükkânlar
 let yerIs2=null;function yerYukle(){return yerIs||(yerIs=yerAl('yerler.json').catch(e=>{console.warn('yerler',e);yerIs=null;return false}))}
 function yerHepsi(){return yerIs2||(yerIs2=yerYukle().then(ok=>ok&&yerAl('yerler2.json')).then(ok=>{if(!ok)yerIs2=null;return ok}).catch(e=>{console.warn('yerler2',e);yerIs2=null;return false}))}
-const yazi=x=>x.n+(x.i&&!fold(x.n).includes(fold(x.i))&&x.i!=="Adalar"?', '+x.i:'');
+// İşletme parçaları: yazılan kelimeye göre indirilir, telefonda tutulur
+let ISD=null,isIs=null;const isKok=()=>(location.protocol==='https:'?'':'https://kapan-source.github.io/karsiya/')+'isletme/',ISP=new Map;
+// şubeler, konumuna ya da diğer kutudaki yere yakın olandan başlar
+const yakinMrk=id=>{const o=id==='to'?'from':'to',v=$(o)?.value;return id==='from'&&myLoc||(secim[o]?.v===v?secim[o].p:v==='Konumum'?myLoc:PLACES.find(x=>x[0]===v)?.[1])||myLoc||undefined};
+const isDizin=()=>isIs||(isIs=fetch(isKok()+'_.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(j=>ISD={...j,G:new Set(j.g),S:new Set(j.d.split(' '))}).catch(e=>{console.warn('işletme',e);isIs=null;return null}));
+async function isAl(v){const D=await isDizin();if(!D)return[];const L=await Promise.all(isParca(D,v,fold).map(f=>{if(!ISP.has(f)){if(ISP.size>40)ISP.clear();ISP.set(f,fetch(isKok()+f+'.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(a=>isKur(D,a,fold)).catch(e=>{ISP.delete(f);return[]}))}return ISP.get(f)}));return[...new Set(L.flat())]}
+// Şubeyi ayırt eden yer: içinde olduğu AVM, yoksa en yakın semt, mahalle ya da istasyon
+let civarL=null,civarN=0;const civar=x=>{if(x.cv!==undefined)return x.cv;if(!civarL||civarN!==yerJ.length){civarN=yerJ.length;const M=(YER||[]).filter(y=>(y.t===3&&/avm|al[ıi][şs]veri[şs]|center|forum|park|mall|outlet|plaza/i.test(y.n)&&y.n.length<32)||(y.t===0&&/ Mahallesi$/.test(y.n)));civarL=[...PLACES.map(([n,p])=>({n:n.replace(/ \(.*\)/,''),p,d:0})),...RAIL_STATIONS.map(s=>({n:s.n,p:s.p,d:0})),...M.map(y=>({n:y.n.replace(/ Mahallesi$/,' Mah.'),p:y.p,d:y.t===3?-.9:.1,a:y.t===3}))]}
+ let e=null;const kn=fold(x.n);for(const c of civarL){if(Math.abs(c.p[0]-x.p[0])>.016||Math.abs(c.p[1]-x.p[1])>.021)continue;const d=hav(c.p,x.p);if(c.a?d>.18:d>1.6)continue;if(kn.includes(fold(c.n)))continue;if(!e||d+c.d<e.d)e={n:c.n,d:d+c.d}}return x.cv=e?.n||''};
+const altYazi=x=>{const c=x.z&&civar(x);return (x.a||'')+(c&&!x.a.includes(c)?' · '+c+' yakını':'')};
+const yazi=x=>x.z?x.n+(civar(x)||x.i?', '+(civar(x)||x.i):''):x.n+(x.i&&!fold(x.n).includes(fold(x.i))&&x.i!=="Adalar"?', '+x.i:'');
 function sec(id,x){const v=yazi(x);$(id).value=v;secim[id]={v,n:v,p:x.p};store.set('secim',secim);if(!x.gec)store.set('gecmis',[{n:v,p:x.p,a:x.a},...store.get('gecmis',[]).filter(g=>g.n!==v)].slice(0,5))}
 async function place(v,id){const q=fold(v.trim());if(!q)throw Error('Yer yaz.');if(q==='konumum'){if(myLoc)return{n:'Konumum',p:myLoc};throw Error('Konumun henüz alınmadı. Konumum düğmesine bas ya da bir yer yaz.')}
  if(secim[id]?.v===v)return{n:secim[id].n,p:secim[id].p};
  const x=temelYer().find(a=>fold(a.n)===q);if(x)return{n:x.n,p:x.p};if(cfg?.google){const g=await api('geocode',{q:v});if(g[0]&&g[0].p[0]>40.5&&g[0].p[0]<41.7)return g[0]}
  const tam=await Promise.race([yerHepsi(),new Promise(ok=>setTimeout(ok,8000))]);if(!tam&&!YER)yerKurul();
- const y=yerAra(YER,v,fold,1)[0];if(y&&!y.yaklasik){if(id&&$(id).value===v)sec(id,y);return{n:yazi(y),p:y.p}}
+ const is=await Promise.race([isAl(v),new Promise(ok=>setTimeout(()=>ok([]),4000))]),y=yerAra(is.length?YER.concat(is):YER,v,fold,1,yakinMrk(id))[0];if(y&&!y.yaklasik){if(id&&$(id).value===v)sec(id,y);return{n:yazi(y),p:y.p}}
  // Listemizde yoksa (ör. kapı numaralı adres) bir kez OpenStreetMap adres aramasına sorulur
  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=tr&accept-language=tr&bounded=1&viewbox=27.9,41.65,29.95,40.75&q='+encodeURIComponent(v),{signal:AbortSignal.timeout(6000)}),g=(await r.json())[0];if(g){const x={n:g.display_name.split(', ').slice(0,3).join(', ').slice(0,70),p:[+g.lat,+g.lon],a:'Adres'};if(id&&$(id).value===v)sec(id,x);return{n:x.n,p:x.p}}}catch(e){console.warn('adres',e)}
  if(y){if(id&&$(id).value===v)sec(id,y);return{n:yazi(y),p:y.p}}
  throw Error(`"${v}" bulunamadı. ${tam?'Başka türlü yazmayı ya da yakındaki bir yeri dene.':'Yer listesi yüklenemedi, internetini kontrol et.'}`)}
 // Yazdıkça öneri
-for(const[id,ul]of[['from','onf'],['to','ont']]){const I=$(id),U=$(ul);let R=[],ak=-1;
+for(const[id,ul]of[['from','onf'],['to','ont']]){const I=$(id),U=$(ul);let R=[],ak=-1,sira=0;
  const kapat=()=>{U.hidden=true;I.setAttribute('aria-expanded','false');I.removeAttribute('aria-activedescendant');ak=-1};
- const ciz=odak=>{const v=I.value.trim(),bos=!v||odak===true||(secim[id]?.v===I.value);if(!YER)yerKurul();R=bos?store.get('gecmis',[]).filter(g=>g.n!==I.value).map(g=>({...g,gec:1})):yerAra(YER,v,fold);
-  U.innerHTML=R.map((x,i)=>`<li role="option" id="${ul}${i}" data-i="${i}" aria-selected="false"><b>${esc(x.n)}</b><span class="mut">${esc(x.gec?'Son aradığın'+(x.a?' · '+x.a:''):x.a||'')}</span></li>`).join('')||(v.length>2&&!bos?`<li class="mut" aria-disabled="true">${yerJ.length>1?'Listede yok. “Hangisi mantıklı?” dersen adres olarak ararım.':'Yerler yükleniyor…'}</li>`:'');U.hidden=!U.innerHTML;I.setAttribute('aria-expanded',String(!U.hidden));ak=-1};
+ const ciz=(odak,ek)=>{const v=I.value.trim(),bos=!v||odak===true||(secim[id]?.v===I.value);if(!YER)yerKurul();R=bos?store.get('gecmis',[]).filter(g=>g.n!==I.value).map(g=>({...g,gec:1})):yerAra(ek?YER.concat(ek):YER,v,fold,7,yakinMrk(id));
+  if(!bos&&!ek&&v.length>1){const no=++sira;isAl(v).then(a=>{if(no===sira&&I.value.trim()===v&&document.activeElement===I&&ak<0)ciz(false,a)})}
+  U.innerHTML=R.map((x,i)=>`<li role="option" id="${ul}${i}" data-i="${i}" aria-selected="false"><b>${esc(x.n)}</b><span class="mut">${esc(x.gec?'Son aradığın'+(x.a?' · '+x.a:''):altYazi(x))}</span></li>`).join('')||(v.length>2&&!bos?`<li class="mut" aria-disabled="true">${yerJ.length>1&&ek?'Listede yok. “Hangisi mantıklı?” dersen adres olarak ararım.':'Aranıyor…'}</li>`:'');U.hidden=!U.innerHTML;I.setAttribute('aria-expanded',String(!U.hidden));ak=-1};
  const al=i=>{if(R[i]){sec(id,R[i]);kapat();if(id==='from'&&!$('to').value)$('to').focus();else I.blur()}};
  let z,yazdi=false;I.addEventListener('input',()=>{yazdi=true;clearTimeout(z);z=setTimeout(()=>ciz(),120)});
  I.addEventListener('focus',()=>{yazdi=false;I.select();const yenile=ok=>{if(ok&&document.activeElement===I&&I.value.trim()&&secim[id]?.v!==I.value&&yazdi)ciz()};yerYukle().then(yenile);yerHepsi().then(yenile);ciz(true)});
