@@ -55,6 +55,11 @@ async def kos(g, sayac=SAYI):
         await yol_dene(g, a, b, f'{s:02d}:{r.randrange(60):02d}', r.choice(['1', '2', '4', '8', '10', '24']), r.random() < .75)
     # yanlış yazım, aynı yer
     await yol_dene(g, 'uskudar', 'KADIKÖY', '10:00', '2', True)
+    # haritada gör, sonuca dön
+    await g.locator('.best summary').first.click(); await g.locator('.best [data-m]').first.click(); await g.wait_for_timeout(1500)
+    if not await g.locator('#map path.leaflet-interactive').count() and not await g.locator('#map canvas').count(): HATA.append('Yol haritada çizilmedi')
+    await g.click('#don'); await g.wait_for_timeout(300)
+    if await g.locator('#map').is_visible(): HATA.append('Sonuca dönünce harita kapanmadı')
     await g.fill('#from', 'olmayan bir yer'); await g.click('#go'); await g.wait_for_selector('#res [role=alert]', timeout=15000)
     # otoparklar ve ayrıntı
     await g.click('[data-t=park]'); await g.wait_for_timeout(800)
