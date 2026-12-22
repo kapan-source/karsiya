@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Karşıya</title>
+<meta name="claude:search" content="İstanbul için yol ve otopark uygulaması. Nereden nereye gideceğini, aracını ve kalış süreni girersin; tamamen araba, araba artı metro/Marmaray ve tamamen toplu taşımayı süre ve maliyetle karşılaştırır. Sefer saatleri, İSPARK boş yer haritası ve ücretsiz park yeri defteri içerir. Koyu petrol, beyaz ve mercan renkli, park et devam et planlayıcısı.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#071f27);--ink:light-dark(#0b2730,#eef7f7);--mut:light-dark(#4b646c,#a3bcc2);--line:light-dark(#d5e0e2,#23444e);--soft:light-dark(#eaf2f2,#0e2f39);--sea:#0b4a5a;--hot:light-dark(#d63c17,#ff7a55);--ok:light-dark(#0b7a45,#4fd08c);--mid:light-dark(#a35c00,#ffb74a);--bad:light-dark(#b3202c,#ff8088)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-size:22px;line-height:1.15;font-weight:800}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+input,select{width:100%;height:48px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut)}label>input,label>select{margin-top:4px;color:var(--ink);font-weight:400}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.b{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 14px;font-weight:600;text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.b.pri{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#1c0a04)}
+.mut{color:var(--mut);font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><meta name="description" content="İstanbul'da araba mı, metro mu, vapur mu? Süreyi ve toplam tutarı karşılaştır, boş otoparkı gör."><meta name="theme-color" content="#0b4a5a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikon-192.png"><link rel="apple-touch-icon" href="ikon-192.png"><meta property="og:title" content="Karşıya: İstanbul yol hesabı"><meta property="og:description" content="Araba mı, metro mu, vapur mu? Yola çıkmadan bak."><meta property="og:image" content="https://kapan-source.github.io/karsiya/paylasim.png"><meta property="og:url" content="https://kapan-source.github.io/karsiya/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"></head><body>
+<style>
+header{background:var(--sea);color:#fff;padding:14px 16px 0}
+header .top{display:flex;align-items:center;gap:12px;max-width:1400px;margin:auto}
+header h1{font-size:26px;font-weight:800;line-height:1}#stat{margin-left:auto;font-size:13px;text-align:right;line-height:1.3}
+nav{display:flex;max-width:1400px;margin:10px auto 0}
+nav button{flex:1;max-width:180px;padding:0 4px;min-height:48px;background:none;border:0;border-bottom:4px solid transparent;color:#cfe3e7;font-weight:600}
+nav button[aria-selected=true]{color:#fff;border-color:#ff7a55}
+#note{background:var(--soft);padding:10px 16px;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr);max-width:1400px;margin:auto}
+#map{height:46vh;min-height:300px;background:light-dark(#e3eeef,#0c2a33);z-index:0}
+main[data-v=plan] #map{order:2}main[data-v=ayar] #map,main[data-v=sefer] #map{display:none}
+.v{padding:18px 16px 40px}
+@media(min-width:900px){main{grid-template-columns:440px minmax(0,1fr)}main[data-v] #map{order:2;display:block;height:calc(100vh - 110px);position:sticky;top:0}.v{max-height:none}}
+</style>
+<header><div class="top"><svg width="38" height="30" viewBox="0 0 38 30" aria-hidden="true"><path d="M1 24h36" stroke="#fff" stroke-width="3"/><path d="M1 22Q9 20 10 4Q19 26 28 4Q29 20 37 22" fill="none" stroke="#ff7a55" stroke-width="3"/><path d="M10 3v25M28 3v25" stroke="#fff" stroke-width="3"/></svg><h1>Karşıya</h1><div id="stat" role="status">Yükleniyor…</div></div>
+<nav role="tablist"><button role="tab" data-t="plan" aria-selected="true">Yol planı</button><button role="tab" data-t="park" aria-selected="false">Otoparklar</button><button role="tab" data-t="sefer" aria-selected="false">Seferler</button><button role="tab" data-t="ayar" aria-selected="false">Arabam</button></nav></header>
+<div id="note" hidden></div>
+<main data-v="plan"><div id="map" aria-label="Harita"></div>
+<style>
+form{display:grid;gap:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:46px;border:0;background:none;font-weight:600}.seg button[aria-pressed=true]{background:var(--sea);color:#fff}
+.place{display:flex;gap:8px;align-items:end}.place label{flex:1}.chk{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}.chk input{width:22px;height:22px;margin:0;accent-color:var(--hot)}
+#res{margin-top:22px;display:grid;gap:12px}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.card.best{background:var(--sea);border-color:var(--sea);color:#fff}.card.best .mut{color:#cfe3e7}.card.best .b{background:transparent;border-color:#6d9da8}.card.best .b.pri{background:#ff7a55;border-color:#ff7a55;color:#1c0a04}
+.card h3{font-size:18px;line-height:1.2}.nums{display:flex;gap:22px;align-items:baseline}.nums b{font-size:34px;line-height:1;font-weight:800}.nums small{font-size:15px;font-weight:600}
+.bar{display:flex;height:12px;border-radius:4px;overflow:hidden;gap:2px}.bar i{display:block}.leg{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px}.leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+.steps{margin:0;padding:0;list-style:none;font-size:15px;display:grid;gap:3px}.steps li{padding-left:16px;position:relative}.steps li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--hot)}.best .steps li::before{background:#ff7a55}
+.tm{display:inline-block;font-weight:800;font-variant-numeric:tabular-nums}.ozet{display:grid;gap:0;border-top:2px solid var(--ink)}.ozet div{display:grid;grid-template-columns:minmax(0,1fr) 76px 62px;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}.ozet b{text-align:right;font-variant-numeric:tabular-nums}.ozet .on{color:var(--hot);font-weight:800}details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}details[open]{display:grid;gap:12px}.nx{display:grid;grid-template-columns:86px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}.nx b{font-size:26px;font-weight:800;line-height:1.1}
+.w{font-size:14px;font-weight:600;color:var(--mid)}.best .w{color:#ffd9a0}
+</style>
+<section class="v" id="plan"><form id="f" autocomplete="off">
+<div class="place"><label for="from">Nereden<input id="from" list="yer" placeholder="Semt, istasyon ya da otopark" required></label><button type="button" class="b" id="loc" hidden>Konumum</button></div>
+<label for="to">Nereye<input id="to" list="yer" placeholder="Semt, istasyon ya da otopark" required></label><datalist id="yer"></datalist>
+<div class="two"><label for="when">Çıkış saati<input id="when" type="time" aria-describedby="wh"></label><label for="stay">Orada kalış<select id="stay"><option value="1">1 saat</option><option value="2">2 saat</option><option value="4" selected>4 saat</option><option value="8">8 saat</option><option value="10">10 saat</option><option value="24">1 gün</option></select></label></div>
+<p class="mut" id="wh">Saati değiştirmezsen şimdi çıkıyormuşsun gibi hesaplanır.</p><div class="seg" id="pri" role="group" aria-label="Öncelik"><button type="button" data-h="50">Ucuz</button><button type="button" data-h="200">Dengeli</button><button type="button" data-h="700">Hızlı</button></div>
+<label class="chk" for="round"><input id="round" type="checkbox" checked>Gidiş-dönüş hesapla</label>
+<button class="b pri" id="go">Hangisi mantıklı?</button></form><div id="res" aria-live="polite"></div></section>
+<style>
+#list{display:grid;margin-top:8px}.p{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;align-items:center}
+.p b{font-size:26px;line-height:1;font-weight:800}.p strong{display:block;line-height:1.25}.k{height:7px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}.k i{display:block;height:100%;background:var(--c)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;padding-bottom:4px}.chips button{flex:none;min-height:44px;border-radius:22px;border:1.5px solid var(--line);background:none;padding:0 14px;font-weight:600}.chips button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}
+#det .big{font-size:64px;font-weight:800;line-height:1}dl{display:grid;grid-template-columns:1fr auto;margin:14px 0}dl>*{padding:8px 0;margin:0;border-bottom:1px solid var(--line)}dd{font-weight:600;text-align:right}
+.mk{display:grid;place-items:center;border:2px solid #fff;border-radius:6px;color:#fff;font:800 12px/1 "Hanken Grotesk",sans-serif;box-shadow:0 1px 4px #0006}.leaflet-container{font:inherit}
+</style>
+<section class="v" id="park" hidden><div id="lst"><h2 id="lh">Otoparklarda boş yer</h2><label for="q" style="margin-top:12px">Otopark ya da ilçe ara<input id="q" type="search" placeholder="Örneğin Fatih"></label><div class="chips" id="chips"></div><div id="list"></div></div><div id="det" hidden></div></section>
+<section class="v" id="sefer" hidden><h2>Sıradaki seferler</h2><div style="display:grid;gap:12px;margin-top:12px"><label for="sl">Hat<select id="sl"></select></label><div class="two"><label for="sa">Biniş<select id="sa"></select></label><label for="sb">İniş<select id="sb"></select></label></div></div><div id="sr" aria-live="polite" style="margin-top:16px"></div></section>
+<section class="v" id="ayar" hidden><form id="sf"></form><div id="freebox" style="margin-top:30px"></div></section>
+</main><footer style="padding:20px 16px 32px;text-align:center;font-size:14px" class="mut">Bağımsız bir uygulamadır; İBB, İSPARK veya Metro İstanbul’un resmî uygulaması değildir. <a href="gizlilik.html" style="color:inherit;display:inline-block;padding:12px 6px">Gizlilik</a></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>// Karşıya: hesap çekirdeği. Tarayıcıda da testte de aynı kod çalışır.
+// Fiyatlar 21.12.2026'da haber/tarife sayfalarından alındı; Ayarlar'dan değiştirilebilir.
+const PRICES = { date:'2026-12-21', benzin:75, motorin:86, lpg:46.5, elektrik:0,
+  kopru:59, kopruIkiYon:true, yss:110, avrasya:330, avrasyaGece:165,
+  bilet:46.20, aktarma:[34.40,26.42,17.18],
+  vapurlar:{V1:59.28,V2:59.28,V3:53.20,V4:57,V5:45.59}, m11:[[3,37.40],[6,42.34],[9,47.89],[12,57],[15,66.39]], m12Ucretsiz:'2027-01-02', marmaray:[[7,37.40],[14,47.74],[21,55.11],[28,63.56],[35,74.24],[43,82.17]],
+  metrobus:[[1,33.08],[2,39.57],[3,46.20],[9,52.81],[15,58],[21,60.69],[27,62.67],[33,64.03],[43,68.59]] };
+const SAMPLE_TARIFF='0-1 Saat : 140,00;1-2 Saat : 180,00;2-4 Saat : 230,00;4-8 Saat : 280,00;8-12 Saat : 370,00;Tam Gün : 450,00';
+
+// [marka/model, yakıt, 100 km tahmini karma-şehir tüketimi]
+const CARS=[['Fiat Egea 1.4','benzin',7.6],['Fiat Egea 1.3/1.6 Multijet','motorin',5.4],['Fiat Egea 1.4 (LPG)','lpg',9.8],
+['Renault Clio 1.0 TCe','benzin',6.2],['Renault Clio 1.5 dCi','motorin',4.8],['Renault Megane 1.3 TCe','benzin',7.2],['Renault Megane 1.5 dCi','motorin',5.2],['Renault Symbol 1.5 dCi','motorin',5],
+['Toyota Corolla 1.5','benzin',6.9],['Toyota Corolla Hybrid','benzin',4.8],['Honda Civic 1.5/1.6','benzin',7.8],['Honda Civic Eco (LPG)','lpg',10],
+['Volkswagen Polo 1.0 TSI','benzin',6.4],['Volkswagen Golf 1.0/1.5 TSI','benzin',6.9],['Volkswagen Passat 1.6 TDI','motorin',5.6],
+['Hyundai i20 1.4','benzin',7.4],['Hyundai Tucson 1.6 T-GDI','benzin',9.2],['Ford Focus 1.5 TDCi','motorin',5.3],['Ford Fiesta 1.1','benzin',6.8],
+['Opel Corsa 1.2','benzin',6.5],['Opel Astra 1.6 CDTI','motorin',5.4],['Peugeot 208 1.2','benzin',6.5],['Peugeot 2008/3008 1.5 BlueHDi','motorin',5.6],
+['Dacia Duster 1.5 dCi','motorin',6],['Dacia Sandero 1.0 (LPG)','lpg',8.6],['Skoda Octavia 1.5 TSI','benzin',7],['Nissan Qashqai 1.3','benzin',7.8],
+['BMW 3 Serisi (benzin)','benzin',9],['Mercedes C Serisi (benzin)','benzin',9],['Togg T10X','elektrik',18]];
+
+const rad=x=>x*Math.PI/180;
+const hav=(a,b)=>{const p=rad(b[0]-a[0]),q=rad(b[1]-a[1]);return 12742*Math.asin(Math.sqrt(Math.sin(p/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(q/2)**2))};
+
+// Boğaz orta çizgisi [enlem, boylam]
+const BOSPHORUS=[[40.78,28.93],[40.93,28.98],[40.97,29.0],[41.005,29.0],[41.02,29.0],[41.033,29.003],[41.04,29.018],[41.046,29.036],[41.055,29.042],[41.07,29.05],[41.078,29.053],[41.0854,29.0615],[41.1,29.062],[41.115,29.071],[41.13,29.075],[41.15,29.067],[41.17,29.075],[41.2,29.105],[41.25,29.13]];
+function isAsia(p){const B=BOSPHORUS;if(p[0]<=B[0][0])return p[1]>B[0][1];for(let i=1;i<B.length;i++)if(p[0]<=B[i][0]){const f=(p[0]-B[i-1][0])/(B[i][0]-B[i-1][0]);return p[1]>B[i-1][1]+f*(B[i][1]-B[i-1][1])}return p[1]>29.13}
+const CROSS={ kopru:{ad:'15 Temmuz Köprüsü',p:[41.0456,29.0343]}, fsm:{ad:'FSM Köprüsü',p:[41.0914,29.0612]},
+  avrasya:{ad:'Avrasya Tüneli',p:[41.003,28.995]}, yss:{ad:'Yavuz Sultan Selim Köprüsü',p:[41.203,29.1115]} };
+// Google rotasının hangi geçişi kullandığını Boğaz'ı kestiği enlemden bulur
+function crossingOf(points){for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(isAsia(a)!==isAsia(b)){let l=a,r=b;for(let k=0;k<20;k++){const m=[(l[0]+r[0])/2,(l[1]+r[1])/2];if(isAsia(m)===isAsia(a))l=m;else r=m}const y=l[0];return y<41.025?'avrasya':y<41.068?'kopru':y<41.15?'fsm':'yss'}}return null}
+
+const isWeekday=t=>t.getDay()>0&&t.getDay()<6;
+const hr=t=>t.getHours()+t.getMinutes()/60;
+function traffic(t){const h=hr(t);if(h<6||h>=23)return'gece';if(isWeekday(t)&&((h>=7&&h<10)||(h>=16.5&&h<20.5)))return'yogun';return'normal'}
+const isNightToll=t=>t.getHours()<5;
+function tollOf(cross,from,t,P){if(!cross)return 0;if(cross==='avrasya')return isNightToll(t)?P.avrasyaGece:P.avrasya;if(cross==='yss')return P.yss;return(P.kopruIkiYon||isAsia(from))?P.kopru:0}
+
+// Google yokken araba tahmini
+function estDrive(o,d,t){const tr=traffic(t),base={gece:42,normal:27,yogun:18}[tr];
+  const mk=(km,cross)=>{const v=base*(1+Math.min(km,30)/45);let wait=0;if(cross)wait=cross==='avrasya'?{gece:0,normal:2,yogun:6}[tr]:{gece:0,normal:8,yogun:22}[tr];if(cross==='yss')wait=0;return{km,min:km/v*60+wait+3,cross,est:true}};
+  if(isAsia(o)===isAsia(d))return[mk(hav(o,d)*1.35+.3,null)];
+  return Object.keys(CROSS).map(c=>mk((hav(o,CROSS[c].p)+hav(CROSS[c].p,d))*1.32+(c==='avrasya'?1:.5),c)).sort((a,b)=>a.min-b.min)}
+
+// ---- Hatlar, istasyonlar (yaklaşık konum) ve sefer saatleri ----
+const hat=(id,ad,tur,hiz,bekle,renk,s)=>({id,ad,tur,hiz,bekle,renk,st:s.trim().split(';').map((x,i)=>{const[n,a,b,no]=x.trim().split(',');return{n,p:[+a,+b],no:no?+no:i}})});
+const LINES=[
+hat('MR','Marmaray','marmaray',42,7,'#6b7a86',`Halkalı,41.0187,28.7668;Mustafa Kemal,41.007,28.774;Küçükçekmece,40.989,28.772;Florya,40.9757,28.787;Florya Akvaryum,40.968,28.7975;Yeşilköy,40.962,28.8255;Yeşilyurt,40.964,28.837;Ataköy,40.979,28.856;Bakırköy,40.9805,28.8725;Yenimahalle,40.982,28.883;Zeytinburnu,40.9868,28.904;Kazlıçeşme,40.992,28.9165;Yenikapı,41.0053,28.951;Sirkeci,41.013,28.977;Üsküdar,41.0256,29.015;Ayrılık Çeşmesi,41.0005,29.03;Söğütlüçeşme,40.9912,29.0378;Feneryolu,40.9795,29.0492;Göztepe,40.9787,29.059;Erenköy,40.9717,29.0755;Suadiye,40.962,29.084;Bostancı,40.953,29.0945;Küçükyalı,40.9445,29.106;İdealtepe,40.938,29.113;Süreyya Plajı,40.93,29.1205;Maltepe,40.9225,29.131;Cevizli,40.911,29.144;Atalar,40.9025,29.158;Başak,40.8975,29.172;Kartal,40.889,29.1855;Yunus,40.883,29.208;Pendik,40.8795,29.2315;Kaynarca,40.872,29.254;Tersane,40.862,29.27;Güzelyalı,40.856,29.285;Aydıntepe,40.851,29.297;İçmeler,40.846,29.303;Tuzla,40.83,29.323;Çayırova,40.81,29.348;Fatih,40.803,29.37;Osmangazi,40.797,29.387;Darıca,40.79,29.4;Gebze,40.784,29.41`),
+hat('M1A','M1A metro','rayli',32,4,'#e4002b',`Yenikapı,41.00476,28.95255;Aksaray,41.01203,28.94806;Emniyet-Fatih,41.01761,28.9396;Topkapı-Ulubatlı,41.02403,28.9305;Bayrampaşa-Maltepe,41.0341,28.92024;Sağmalcılar,41.04085,28.90724;Kocatepe,41.04849,28.89539;Otogar,41.04014,28.89456;Terazidere,41.03033,28.89795;Davutpaşa-YTÜ,41.02064,28.90014;Merter,41.00765,28.89618;Zeytinburnu,41.0017,28.88965;Bakırköy-İncirli,40.99661,28.8754;Bahçelievler,40.99535,28.86307;Ataköy-Şirinevler,40.99135,28.84608;Yenibosna,40.98931,28.8367;DTM-Fuar Merkezi,40.98665,28.82855;Atatürk Havalimanı,40.97954,28.82112`),
+hat('M1B','M1B metro','rayli',32,4,'#e4002b',`Yenikapı,41.00476,28.95255;Aksaray,41.01203,28.94806;Emniyet-Fatih,41.01761,28.9396;Topkapı-Ulubatlı,41.02403,28.9305;Bayrampaşa-Maltepe,41.0341,28.92024;Sağmalcılar,41.04085,28.90724;Kocatepe,41.04849,28.89539;Otogar,41.04014,28.89456;Esenler,41.03768,28.88842;Menderes,41.04276,28.87849;Üçyüzlü,41.03672,28.87063;Bağcılar Meydan,41.03452,28.85617;Kirazlı-Bağcılar,41.0323,28.84277`),
+hat('M2','M2 metro','rayli',36,4,'#009a44',`Yenikapı,41.0056,28.95133;Vezneciler,41.01148,28.96071;Haliç,41.02244,28.96642;Şişhane,41.0283,28.97285;Taksim,41.0385,28.98578;Osmanbey,41.05296,28.98738;Şişli-Mecidiyeköy,41.06451,28.99267;Gayrettepe,41.069,29.01092;Levent,41.07677,29.01369;4. Levent,41.08601,29.00709;Sanayi Mahallesi,41.09432,29.00534;İTÜ-Ayazağa,41.10809,29.02079;Atatürk Oto Sanayi,41.11826,29.02419;Darüşşafaka,41.12958,29.02512;Hacıosman,41.13977,29.03043`),
+hat('M3','M3 metro','rayli',36,4,'#00a3e0',`Bakırköy Sahil,40.97381,28.86809;Özgürlük Meydanı,40.98185,28.87389;İncirli,40.9975,28.87515;Haznedar,41.00643,28.87053;İlkyuva,41.01175,28.86599;Yıldıztepe,41.01977,28.85672;Molla Gürani,41.02551,28.84811;Kirazlı-Bağcılar,41.0323,28.84277;Yenimahalle,41.04036,28.83594;Mahmutbey,41.05484,28.83052;İSTOÇ,41.065,28.82596;İkitelli Sanayi,41.07243,28.80233;Turgut Özal,41.08119,28.7974;Siteler,41.0882,28.79651;Başak Konutları,41.09767,28.79128;Başakşehir-Metrokent,41.10759,28.80148;Onurkent,41.11351,28.79035;Şehir Hastanesi,41.10346,28.77786;Toplu Konutlar,41.1076,28.76788;Kayaşehir Merkez,41.12006,28.76664`),
+hat('M4','M4 metro','rayli',38,4,'#e81e77',`Kadıköy,40.99066,29.02201;Ayrılık Çeşmesi,41.0002,29.03015;Acıbadem,41.00233,29.0445;Ünalan,40.99789,29.06137;Göztepe,40.99393,29.07045;Yenisahra,40.98497,29.09013;Kozyatağı,40.97485,29.09933;Bostancı,40.96484,29.1046;Küçükyalı,40.94848,29.12371;Maltepe,40.93649,29.13681;Huzurevi,40.92996,29.14695;Gülsuyu,40.92389,29.15655;Esenkent,40.92059,29.1663;Hastane-Adliye,40.91631,29.17843;Soğanlık,40.91279,29.19284;Kartal,40.90682,29.21103;Yakacık,40.89673,29.22696;Pendik,40.88839,29.23817;Tavşantepe,40.88226,29.24857;Fevzi Çakmak-Hastane,40.88891,29.26238;Yayalar-Şeyhli,40.90415,29.27593;Kurtköy,40.91062,29.29706;Sabiha Gökçen,40.90597,29.31055`),
+hat('M5','M5 metro','rayli',34,4,'#6c2c91',`Üsküdar,41.02562,29.01506;Fıstıkağacı,41.02817,29.02855;Bağlarbaşı,41.02149,29.03539;Altunizade,41.02257,29.04516;Kısıklı,41.02224,29.06259;Bulgurlu,41.01638,29.07613;Ümraniye,41.02475,29.08491;Çarşı,41.0259,29.09719;Yamanevler,41.02436,29.10893;Çakmak,41.02165,29.11832;Ihlamurkuyu,41.01939,29.13128;Altınşehir,41.01683,29.13862;İmam Hatip Lisesi,41.01619,29.15244;Dudullu,41.01544,29.16245;Necip Fazıl,41.01621,29.17929;Çekmeköy,41.01457,29.18945;Meclis,41.00973,29.19883;Sarıgazi,41.01031,29.21212;Sancaktepe Şehir Hastanesi,41.00227,29.21681;Sancaktepe,40.99134,29.22925;Samandıra Merkez,40.9839,29.23141;Veysel Karani,40.96894,29.23989;Hasanpaşa,40.96949,29.25144;Sultanbeyli,40.96611,29.27234`),
+hat('M6','M6 metro','rayli',30,4,'#a57c52',`Levent,41.07589,29.01414;Nispetiye,41.07769,29.02236;Etiler,41.0824,29.03759;Boğaziçi Ü.-Hisarüstü,41.08528,29.04552`),
+hat('M7','M7 metro','rayli',34,4,'#f49ac1',`Yıldız,41.05546,29.0098;Fulya,41.06195,29.00724;Mecidiyeköy,41.06614,28.99458;Çağlayan,41.07124,28.97979;Kağıthane,41.07997,28.97225;Nurtepe,41.07964,28.96295;Alibeyköy,41.07917,28.94936;Çırçır,41.07985,28.93762;Veysel Karani,41.07969,28.92956;Yeşilpınar,41.081,28.9204;Kazım Karabekir,41.08546,28.90855;Yenimahalle,41.08372,28.89311;Karadeniz Mahallesi,41.0816,28.87542;Giyimkent-Tekstilkent,41.0713,28.86688;Oruç Reis,41.06338,28.85544;Göztepe Mahallesi,41.0564,28.84997;Mahmutbey,41.05431,28.83061`),
+hat('M8','M8 metro','rayli',36,4,'#5b7fbd',`Bostancı,40.95129,29.09724;Emin Ali Paşa,40.96055,29.09385;Ayşekadın,40.96673,29.08686;Kozyatağı,40.97525,29.09881;Küçükbakkalköy,40.97913,29.112;İçerenköy,40.97912,29.12667;Kayışdağı,40.98552,29.13729;Mevlana,40.99237,29.15356;İMES,40.99995,29.15606;MODOKO-KEYAP,41.00762,29.16218;Dudullu,41.01557,29.1625;Huzur,41.0225,29.15945;Parseller,41.03188,29.15269`),
+hat('M9','M9 metro','rayli',38,4,'#ffd100',`Ataköy,40.97992,28.85622;Yenibosna,40.98947,28.83796;Çobançeşme,40.99971,28.82259;29 Ekim Cumhuriyet,41.00622,28.8186;Doğu Sanayi,41.01489,28.81799;Mimar Sinan,41.02509,28.81655;15 Temmuz,41.03686,28.81416;Halkalı Caddesi,41.04553,28.80634;Atatürk Mahallesi,41.05289,28.79865;Bahariye,41.05869,28.79922;MASKO,41.06435,28.80415;İkitelli Sanayi,41.07159,28.80359;Ziya Gökalp Mahallesi,41.07469,28.78643;Olimpiyat,41.07979,28.76849`),
+hat('M11','M11 metro','m11',75,4,'#7d3c98',`Gayrettepe,41.06917,29.01093;Kağıthane,41.08,28.9722;Hasdal,41.105,28.952;Kemerburgaz,41.16,28.915;Göktürk,41.185,28.888;İhsaniye,41.225,28.82;İstanbul Havalimanı,41.2615,28.7425;Kargo Terminali,41.24,28.748;Taşoluk,41.21,28.723;Arnavutköy Hastane,41.193,28.73;İbn Haldun Üniversitesi,41.135,28.77;Kayaşehir,41.1195,28.767;Olimpiyatköy,41.0794,28.7675;Halkalı Stadı,41.044,28.78;Halkalı,41.0187,28.7668`),
+hat('M12','M12 metro','rayli',38,4,'#3f8f3a',`60. Yıl Parkı,40.96979,29.05684;Tütüncü Mehmet Efendi,40.96983,29.05903;Sahrayıcedit,40.98011,29.07715;Yenisahra,40.98465,29.08971;Ataşehir,40.99094,29.10417;Finans Merkezi,41.00064,29.11148;Site,41.01041,29.11877;Çarşı,41.02863,29.09786;Kazım Karabekir,41.04532,29.09895`),
+hat('T1','T1 tramvay','rayli',17,4,'#003da5',`Kabataş,41.0342,28.99271;Fındıklı,41.03146,28.98944;Tophane,41.02699,28.98086;Karaköy,41.02212,28.97468;Eminönü,41.01748,28.97321;Sirkeci,41.01518,28.97589;Gülhane,41.01216,28.97842;Sultanahmet,41.00809,28.97558;Çemberlitaş,41.00844,28.97113;Beyazıt-Kapalıçarşı,41.00907,28.96669;Laleli,41.00959,28.95979;Aksaray,41.00959,28.95386;Yusufpaşa,41.01,28.94712;Haseki,41.01071,28.94429;Fındıkzade,41.01171,28.94066;Çapa-Şehremini,41.01588,28.93203;Pazartekke,41.01827,28.92715;Topkapı,41.01923,28.91945;Cevizlibağ,41.01596,28.91157;Merkezefendi,41.01039,28.9095;Akşemsettin,41.00422,28.90751;Mithatpaşa,41.00349,28.90146;Zeytinburnu,41.00149,28.89029;Mehmet Akif,41.0058,28.88168;Merter Tekstil Merkezi,41.01156,28.88075;Güngören,41.01521,28.87751;Akıncılar,41.01734,28.87103;Soğanlı,41.02097,28.86708;Yavuzselim,41.02382,28.86365;Güneştepe,41.029,28.86095;Bağcılar,41.03309,28.86065`),
+hat('T4','T4 tramvay','rayli',24,4,'#ef7d00',`Topkapı,41.01923,28.91945;Fetihkapı,41.02183,28.92533;Vatan,41.02569,28.92936;Edirnekapı,41.03144,28.93397;Şehitlik,41.03418,28.92825;Demirkapı,41.03699,28.92337;Topçular,41.04155,28.91961;Rami,41.04652,28.9156;Uluyol Bereç,41.05414,28.91025;Sağmalcılar,41.05728,28.90694;Bosna Çukurçeşme,41.06183,28.90209;Ali Fuat Başgil,41.06849,28.8956;Taşköprü,41.07266,28.88765;Karadeniz,41.0753,28.88224;Kiptaş-Venezia,41.07986,28.87599;Cumhuriyet Mahallesi,41.08375,28.87236;50. Yıl-Baştabya,41.08781,28.86693;Hacı Şükrü,41.09291,28.864;Yenimahalle,41.09983,28.86297;Sultançiftliği,41.10613,28.86064;Cebeci,41.11192,28.85781;Mescid-i Selam,41.11622,28.85123`),
+hat('T5','T5 tramvay','rayli',18,4,'#8e7cc3',`Eminönü,41.01833,28.97022;Küçükpazar,41.02111,28.96308;Cibali,41.02434,28.96027;Fener,41.02866,28.95446;Balat,41.0341,28.94801;Ayvansaray,41.03961,28.94392;Feshane,41.04546,28.93798;Eyüpsultan Teleferik,41.05048,28.9352;Eyüpsultan Devlet Hastanesi,41.05677,28.94121;Silahtarağa,41.06478,28.94287;Üniversite,41.06983,28.94287;Alibeyköy Merkez,41.07381,28.94606;Alibeyköy Metro,41.07848,28.94946;Alibeyköy Cep Otogarı,41.08692,28.94399`),
+hat('F1','F1 füniküler','rayli',18,4,'#8a6d3b',`Kabataş,41.03387,28.99224;Taksim,41.0367,28.98682`),
+hat('MB','Metrobüs','metrobus',33,2,'#b98900',`Söğütlüçeşme,40.9915,29.0372,1;Uzunçayır,40.9985,29.057,3;Acıbadem,41.011,29.052,4;Altunizade,41.0215,29.0465,5;15 Temmuz Köprüsü,41.0365,29.041,7;Zincirlikuyu,41.0665,29.013,8;Mecidiyeköy,41.0665,28.993,9;Çağlayan,41.0675,28.981,10;Okmeydanı,41.059,28.963,12;Halıcıoğlu,41.049,28.9465,14;Edirnekapı,41.0335,28.934,16;Topkapı,41.0185,28.921,19;Cevizlibağ,41.016,28.91,20;Merter,41.0085,28.8965,21;Zeytinburnu,41.0025,28.889,22;İncirli,40.9965,28.8755,23;Bahçelievler,40.996,28.8635,24;Şirinevler,40.9915,28.846,25;Yenibosna,40.9895,28.836,26;Sefaköy,40.9925,28.798,28;Küçükçekmece,40.991,28.772,31;Avcılar,40.98,28.717,36;Beylikdüzü,41.022,28.624,43`),
+hat('V1','Vapur Kadıköy–Eminönü','vapur',20,0,'#0b7a8f',`Kadıköy,40.9925,29.0225;Karaköy,41.0215,28.9765;Eminönü,41.0175,28.9745`),
+hat('V2','Vapur Kadıköy–Beşiktaş','vapur',20,0,'#0b7a8f',`Kadıköy,40.9918,29.0218;Beşiktaş,41.0408,29.0063`),
+hat('V3','Vapur Üsküdar–Eminönü','vapur',20,0,'#0b7a8f',`Üsküdar,41.0272,29.0142;Karaköy,41.0215,28.9765;Eminönü,41.0175,28.974`),
+hat('V4','Vapur Kadıköy–Kabataş','vapur',20,0,'#0b7a8f',`Kadıköy,40.9925,29.0225;Kabataş,41.0335,28.994`),
+hat('V5','Motor Üsküdar–Beşiktaş','motor',20,0,'#0b7a8f',`Üsküdar,41.0275,29.0145;Beşiktaş,41.041,29.007`)];
+
+const LINE=Object.fromEntries(LINES.map(l=>[l.id,l]));
+const mn=x=>{const[a,b]=x.split(':');let m=a*60+ +b;return m<240?m+1440:m};           // 00:15 -> 1455 (aynı servis günü)
+const every=(a,b,n)=>{const r=[];for(let m=mn(a);m<=mn(b);m+=n)r.push(m);return r};
+// Marmaray: Halkalı yönü son tren saatleri (istasyon sırası Halkalı..Gebze). Trenler 15 dk'da bir, Ataköy-Pendik arası araya ek tren.
+const MR_HALK='01:08 01:05 01:02 00:59 00:57 00:54 00:52 00:49 00:47 00:45 00:42 00:40 00:36 00:33 00:29 00:25 00:22 00:19 00:17 00:15 00:12 00:10 00:07 00:05 00:03 00:01 23:58 23:56 23:54 23:52 23:49 23:46 23:43 23:41 23:39 23:37 23:35 23:32 23:28 23:26 23:24 23:22 23:20'.split(' ').map(mn);
+const ATK=7,PEN=31,MR_GEB=MR_HALK.map(x=>1426+MR_HALK[ATK]-x);
+// Vapur tarifeleri: Şehir Hatları 2026-27 kış. h: hafta içi, c: cumartesi, p: pazar. o: iskelelere varış dakikası
+const T20=(a,b)=>every(a,b,20),seq=x=>x.split(' ').map(mn);
+const kdkEmn=[...T20('07:00','20:00'),...every('20:30','01:00',30)],emnKdk=[...T20('07:30','09:10'),...T20('09:35','20:35'),mn('21:05')];
+const uskEmn=[...T20('07:00','20:00'),...every('20:30','22:00',30)],emnUsk=[...T20('07:20','09:00'),...T20('09:25','18:45'),...T20('19:00','20:00'),...every('20:30','22:30',30)];
+const kb=every('07:45','23:15',30),bk=every('08:15','23:45',30);
+const FERRY={
+ V1:{ileri:{h:[mn('06:10'),mn('06:30'),mn('06:45'),...kdkEmn],c:[mn('06:30'),mn('06:45'),...kdkEmn],p:kdkEmn,o:[0,22,27],sadece:{370:1,390:1}},geri:{h:[mn('07:15'),...emnKdk],c:[mn('07:15'),...emnKdk],p:emnKdk,o:[0,7,27]}},
+ V2:{ileri:{h:[mn('06:45'),mn('07:20'),...kb],c:[mn('07:20'),...kb],p:kb,o:[0,25]},geri:{h:[mn('07:15'),mn('07:45'),...bk],c:[mn('07:45'),...bk],p:bk,o:[0,25]}},
+ V3:{ileri:{h:[mn('06:25'),mn('06:40'),...uskEmn],c:[mn('06:25'),mn('06:40'),...uskEmn],p:uskEmn,o:[0,15,20],pzr:1},geri:{h:[mn('06:40'),mn('07:00'),...emnUsk],c:[mn('06:40'),mn('07:00'),...emnUsk],p:emnUsk,o:[0,6,22],pzr:1}},
+ V4:{ileri:{h:every('07:10','20:40',30),c:every('07:40','20:10',30),p:[...every('12:10','19:40',30),mn('20:20')],o:[0,25]},geri:{h:every('07:40','20:40',30),c:every('08:10','20:10',30),p:every('12:40','19:40',30),o:[0,25]}}};
+// Sıklıkla çalışanlar: ilk, son, yoğun/normal aralık (dk), hafta sonu gece metrosu
+const FREQ={M1A:['06:00','00:00',6,8,1],M1B:['06:00','00:00',4,7,1],M2:['06:00','00:00',4,6,1],M3:['06:00','00:00',7,10,0],M4:['06:00','00:00',5,10,1],M5:['06:00','00:00',5,8,1],M6:['06:00','00:00',6,8,1],M7:['06:00','00:00',4,7,1],M8:['06:00','00:00',7,10,0],M9:['06:00','00:00',8,10,0],M11:['06:10','00:15',15,15,0],M12:['06:00','00:00',8,10,0],T1:['06:00','00:00',4,6,0],T4:['06:00','00:00',6,9,0],T5:['06:00','00:00',8,12,0],F1:['06:15','00:00',5,6,0],V5:['06:10','00:45',15,15,0]};
+const TOT={M1A:35,M1B:25,M2:32,M3:44,M4:52,M5:50,M7:36,M8:25,M9:26,M12:21};
+const M11_CUM=[0,6,11,15,18,23,30,33,37,40,45,47,50,54,57]; // resmî uçtan uca süre
+LINES.forEach(l=>{if(l.id==='MR')l.cum=MR_HALK.map(x=>MR_HALK[0]-x);else if(l.id==='M11')l.cum=M11_CUM;else if(FERRY[l.id])l.cum=null;else if(l.id==='V5')l.cum=[0,15];else{let c=0;l.cum=l.st.map((s,i)=>i?c+=hav(l.st[i-1].p,s.p)*1.12/l.hiz*60+.4*Math.max(1,Math.abs(s.no-l.st[i-1].no)):0);if(TOT[l.id]){const k=TOT[l.id]/c;l.cum=l.cum.map(x=>x*k)}}});
+const DAY=864e5,midnight=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d},plusDay=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},at=(d,m)=>{const x=new Date(d);x.setMinutes(Math.floor(m),Math.round(m%1*60));return x};
+const GUN=d=>d.getDay()===0?'p':d.getDay()===6?'c':'h',geceHs=d=>d.getDay()===5||d.getDay()===6;
+const memoDep=new Map();
+function dayDeps(l,i,j,d){ // servis günündeki kesin kalkışlar [kalkış, varış] dakika
+  const key=l.id+i+'-'+j+GUN(d)+geceHs(d);if(memoDep.has(key))return memoDep.get(key);let r=[];
+  if(l.id==='MR'){const g=j>i,T=g?MR_GEB:MR_HALK,dur=Math.abs(MR_HALK[i]-MR_HALK[j]);for(let m=T[i];m>=358;m-=15)r.push(m);if(geceHs(d))for(const x of[30,60,90,120])r.push(T[i]+x);
+    if(i>=ATK&&i<=PEN&&j>=ATK&&j<=PEN){const f=g?mn('06:09')+MR_GEB[i]-MR_GEB[ATK]:mn('06:09')+MR_HALK[i]-MR_HALK[PEN],e=g?mn('21:54')+MR_GEB[i]-MR_GEB[ATK]:mn('20:39')+MR_HALK[i]-MR_HALK[PEN];for(let m=e;m>=f;m-=15)r.push(m)}r=r.sort((a,b)=>a-b).map(m=>[m,m+dur])}
+  else{const f=FERRY[l.id],g=j>i,x=g?f.ileri:f.geri,n=l.st.length,a=g?i:n-1-i,b=g?j:n-1-j;r=x[GUN(d)].filter(m=>!(x.sadece?.[m]&&b===2)).map(m=>[m+x.o[a],m+x.o[b]])}
+  memoDep.set(key,r);return r}
+// t anından sonra i->j için sıradaki sefer(ler)
+function nextDeps(l,i,j,t,k=1){const d0=midnight(t),out=[];
+  if(l.id==='MR'||FERRY[l.id]){for(const n of[-1,0,1]){const d=plusDay(d0,n);for(const[a,b]of dayDeps(l,i,j,d)){const x=at(d,a);if(x>=t){out.push({dep:x,arr:at(d,b),exact:true});if(out.length>=k)return out}}}return out}
+  const dur=Math.abs(l.cum[i]-l.cum[j]);
+  if(l.id==='MB'){const h=t.getHours(),w=h<6?20:traffic(t)==='yogun'?1.5:3;return[{dep:new Date(+t+w/2*6e4),arr:new Date(+t+(w/2+dur)*6e4),aralik:h<6?20:Math.ceil(w)}]}
+  const[f,s,pk,of,night]=FREQ[l.id];
+  for(const n of[-1,0,1]){const d=plusDay(d0,n),A=at(d,mn(f)),Z=at(d,mn(s)),N=night&&geceHs(d)?at(d,1800):Z;if(t>N)continue;const late=t>Z,w=late?30:traffic(t)==='yogun'?pk:of,dep=new Date(Math.max(t<=Z&&!late&&!(night&&geceHs(d))?Math.min(+t+w/2*6e4,Math.max(+Z,+t)):+t+w/2*6e4,+A));return[{dep,arr:new Date(+dep+dur*6e4),aralik:w}]}
+  return out}
+const NODES=[],EDGES=[];
+LINES.forEach(l=>l.st.forEach((s,i)=>{s.id=NODES.length;s.i=i;NODES.push({...s,l});EDGES.push([])}));
+NODES.forEach(a=>NODES.forEach(b=>{if(a.l!==b.l&&isAsia(a.p)===isAsia(b.p)){const d=hav(a.p,b.p);if(d<.6)EDGES[a.id].push([b.id,d*1.3/4.8*60+3])}}));
+const RAIL_STATIONS=NODES.filter(n=>!['T1','T5','F1'].includes(n.l.id)&&!/vapur|motor/.test(n.l.tur)),PIERS=NODES.filter(n=>/vapur|motor/.test(n.l.tur));
+function nearStation(p,max=.7){let b=null;for(const n of[...RAIL_STATIONS,...PIERS]){const d=hav(p,n.p);if(d<max&&(!b||d<b.d))b={n,d}}return b}
+const access=km=>{const w=km*1.3/4.8*60;if(km*1.3<=1.5)return{min:w,mod:'yuru',km:km*1.3};return{min:km*1.4/15*60+9,mod:'otobus',km:km*1.4}};
+const accSeg=a=>a.mod==='yuru'?{kind:'yuru',line:'Yürüme',min:a.min}:{kind:'otobus',line:'Otobüs/dolmuş',min:a.min};
+const MAXBEKLE=120;
+const AGIR=/sefer\S*\s+(yapılam|durdur|iptal)|kapalıdır|kapatıl|hizmet verem/i;
+// Sefer saatine göre en erken varış (kapı kapı)
+function estTransit(o,d,t,skip=[]){const oA=isAsia(o),dA=isAsia(d),gece=x=>{const h=new Date(x).getHours();return h>=1&&h<6};
+  const n=NODES.length,best=Array(n).fill(Infinity),via=Array(n).fill(null),done=new Uint8Array(n),t0=+t;
+  NODES.forEach(s=>{if(isAsia(s.p)!==oA||skip.includes(s.l.id))return;const a=access(hav(o,s.p));if(a.km<9&&!(a.mod==='otobus'&&gece(t))){best[s.id]=t0+a.min*6e4;via[s.id]={acc:a}}});
+  for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&best[i]<Infinity&&(u<0||best[i]<best[u]))u=i;if(u<0)break;done[u]=1;if(best[u]-t0>4*36e5)break;const U=NODES[u],T=new Date(best[u]);
+    if(!via[u].walk)for(const[v,m]of EDGES[u])if(!skip.includes(NODES[v].l.id)&&best[u]+m*6e4<best[v]){best[v]=best[u]+m*6e4;via[v]={from:u,walk:m}}
+    if(via[u].ride)continue; // aynı hatta tekrar binme; tüm duraklar binişte işlendi
+    for(let j=0;j<U.l.st.length;j++){if(j===U.i)continue;const r=nextDeps(U.l,U.i,j,T)[0];if(!r||r.dep-T>MAXBEKLE*6e4)continue;const v=U.l.st[j].id;if(+r.arr<best[v]){best[v]=+r.arr;via[v]={from:u,ride:r}}}}
+  let end=null;NODES.forEach(s=>{if(!via[s.id]||!via[s.id].ride||isAsia(s.p)!==dA)return;const e=access(hav(s.p,d));if(e.km>9||(e.mod==='otobus'&&gece(best[s.id])))return;const m=(best[s.id]-t0)/6e4+e.min;if(!end||m<end.min)end={min:m,id:s.id,e}});
+  const dir=access(hav(o,d));if(oA===dA&&!(dir.mod==='otobus'&&gece(t))&&(!end||dir.min<end.min)&&dir.km<14)return{min:dir.min,segs:[accSeg(dir)],est:true};
+  if(!end)return null;
+  const segs=[accSeg(end.e)];let u=end.id;while(u!=null){const x=via[u];if(x.ride){const a=NODES[x.from],b=NODES[u],l=a.l,r=x.ride;segs.unshift({kind:l.tur,id:l.id,line:l.ad,from:a.n,to:b.n,stops:Math.abs(b.no-a.no),dep:r.dep,arr:r.arr,exact:!!r.exact,hesap:l.id==='MR',pazar:l.id==='V3'&&r.dep.getDay()===0,aralik:r.aralik,sonra:r.exact?nextDeps(l,a.i,b.i,new Date(+r.dep+6e4),2).map(q=>q.dep):null});u=x.from}else if(x.walk!=null){segs.unshift({kind:'yuru',line:'Yürüme',min:x.walk,aktarma:true});u=x.from}else{segs.unshift(accSeg(x.acc));u=null}}
+  return{min:end.min,segs,est:true}}
+
+const step=(tbl,n)=>(tbl.find(([m])=>n<=m)||tbl[tbl.length-1])[1];
+function fareOf(segs,P){let sum=0,k=0,vapur=false;for(const s of segs){if(s.kind==='yuru')continue;
+  if(s.kind==='marmaray')sum+=step(P.marmaray,Math.max(1,s.stops||1));
+  else if(s.kind==='m11')sum+=step(P.m11,Math.max(1,s.stops||1));
+  else if(s.id==='M12'&&s.dep&&new Date(s.dep)<new Date(P.m12Ucretsiz+'T00:00'))continue;
+  else if(s.kind==='metrobus')sum+=step(P.metrobus,Math.max(1,s.stops||1));
+  else if(s.kind==='vapur'||s.kind==='motor'){const v=P.vapurlar[s.id];if(!v)vapur=true;sum+=v||P.vapurlar.V1}
+  else{sum+=k===0?P.bilet:P.aktarma[Math.min(k-1,2)]}k++}return{sum,vapur}}
+
+const ARAC=/otomobil|otobüs|kamyon|minibüs|tır|motosiklet|jeep|bisiklet/i;
+// Yalnızca otomobil satırları: diğer araç tipleri ve etkinlik ücreti elenir
+function parseTariff(s){return(s||'').split(';').map(x=>{const m=x.match(/^\s*(.+?)\s*:\s*([\d.]+(?:,\d+)?)\s*$/);if(!m||/etkinlik/i.test(m[1])||(ARAC.test(m[1])&&!/otomobil/i.test(m[1])))return null;const r=m[1].match(/-\s*(\d+)\s*(saat|dk)/i),q=m[1].match(/^(\d+)\s*-\s*(\d+)/);return{ad:m[1].replace(/\s*otomobil/i,''),h:r?+r[1]/(/dk/i.test(r[2])?60:1):q?+q[2]:24,tl:+m[2].replace(/\./g,'').replace(',','.')}}).filter(Boolean)}
+function parkFee(tariff,hours,freeMin=0){const T=parseTariff(tariff);if(!T.length)return null;if(hours*60<=freeMin)return 0;const day=T.reduce((a,b)=>b.h>a.h?b:a),full=Math.floor(hours/24),rest=hours-full*24;let c=full*day.tl;if(rest>1e-6)c+=(T.filter(x=>x.h>=rest).sort((a,b)=>a.h-b.h||a.tl-b.tl)[0]||day).tl;return c}
+function openAt(w,t){if(/24/.test(w)&&/saat/i.test(w))return true;const m=(w||'').match(/(\d+):(\d+)\s*-\s*(\d+):(\d+)/);if(!m)return true;const a=+m[1]+m[2]/60,b=+m[3]+m[4]/60,h=hr(t);return a===b||(a<b?h>=a&&h<b:h>=a||h<b)}
+// Boş yer sayısına ne kadar güvenilir?
+function trust(p){if(!openAt(p.hours,new Date())&&p.open!==1)return'kapali';if(p.open===0)return'kapali';if(p.empty<=1&&p.type==='YOL ÜSTÜ')return'bilinmiyor';if(p.empty<=1&&p.cap>=20)return'supheli0';if(p.empty>=p.cap)return'supheli';return'iyi'}
+
+const addH=(t,h)=>new Date(+t+h*36e5);
+const fuelTL=(km,car,P,t)=>km*car.cons/100*(P[car.fuel]||0)*({gece:.95,normal:1,yogun:1.2}[traffic(t)]);
+
+const GECIS=new Set(['MR','MB','V1','V2','V3','V4','V5']);
+const anahat=segs=>[...new Set(segs.filter(s=>s.kind!=='yuru'&&s.line!=='Otobüs/dolmuş').map(s=>s.line))].join(' + ')||'Otobüs';
+// Seçenekleri hesaplar. svc.drive / svc.transit / svc.detail dışarıdan verilir (Google ya da tahmin).
+async function plan({o,d,t,stay,round,car,P,valueH,parks,free=[],diger=[],svc,ariza=[]}){
+  diger=diger.filter(x=>x.p&&x.p[0]);
+  const legs=round?2:1,back=addH(t,stay),out=[],score=x=>x.tl+(x.min+(round?x.ret??x.min:0))*valueH/60;
+  const cost=(from,to,r,bk=back)=>({f:fuelTL(r.km,car,P,t)+(round?fuelTL(r.km,car,P,bk):0),g:tollOf(r.cross,from,t,P)+(round?tollOf(r.cross,to,bk,P):0)});
+  const usable=parks.filter(p=>trust(p)==='iyi'&&p.empty>=Math.max(5,p.cap*.04)&&openAt(p.hours,t)&&(!p.tarife||parseTariff(p.tarife).length)),tarife=p=>p.tarife||SAMPLE_TARIFF,detay=async p=>{const x=await svc.detail(p);return parseTariff(x?.tariff).length?x:{tariff:tarife(p),sample:!p.tarife}};
+  const kapali=(p,until)=>openAt(p.hours,until)?[]:[`Otopark ${p.hours} arası açık; dönüş saatinde kapalı.`];
+  const bozuk=segs=>ariza.filter(a=>segs.some(s=>(s.line||'').split(' ')[0]===a.line)).map(a=>`${a.line} duyurusu: ${a.msg}`);
+  const ev=P[car.fuel]>0?[]:['Yakıt/şarj fiyatı girilmedi; toplama dahil değil.'];
+  const donus=(L,r)=>(L.find(x=>x.cross===r.cross)||[...L].sort((a,b)=>a.min-b.min)[0]||r).min;
+  const freeP=[...free.filter(f=>!(f.dolu&&Date.now()-f.dolu<36e5)),...diger.filter(x=>x.ucretsiz&&openAt(x.hours,t)&&(hav(x.p,d)<1.2||nearStation(x.p,.6)))].map(f=>({...f,free0:true}));
+  const kaynak=p=>!p?.osm?(p?.kaynak&&p.free0?['Boş yer bilgisi yok, yerinde kontrol et.']:[]):p.osm?[p.sokak?'OpenStreetMap’te sokakta park var görünüyor; ücret, yasak ve boş yer için tabelaya bak.':'OpenStreetMap’te ücretsiz görünüyor; ücreti, yasağı ve boş yeri yerinde kontrol et.']:[];
+  // Boş yeri bilinmeyen en yakın otopark (belediye/özel): İSPARK bulunamazsa hedef olur
+  const bilinmez=diger.filter(x=>!x.ucretsiz&&!x.sokak).map(p=>({p:{...p,bilinmez:true},w:hav(p.p,d)})).filter(x=>x.w<1).sort((a,b)=>a.w-b.w)[0];
+  // toplu taşıma: gidiş + (gerekirse) dönüş
+  const tt=async(a,b,t1,stayH,skip)=>{const g=await svc.transit(a,b,t1,skip);if(!g)return null;let r=null;const warn=bozuk(g.segs);if(g.segs.some(s=>s.pazar))warn.push('Üsküdar–Eminönü pazar tarifesi farklı olabilir, iskeleden kontrol et.');const ilk=g.segs.find(s=>s.dep);if(ilk&&ilk.dep-t1>40*6e4)warn.push('İlk sefere kadar uzun bekleme var.');if(round){r=await svc.transit(b,a,addH(t1,g.min/60+stayH),skip);if(!r)warn.push('Dönüş saatinde sefer bulamadım, dönüşü ayrıca planla.')}
+    const f=fareOf(g.segs,P),fr=r?fareOf(r.segs,P):f;if(f.vapur||fr.vapur)warn.push('Vapur ücreti yaklaşık.');return{g,ret:r?.min,bilet:f.sum+(round?fr.sum:0),warn,yok:round&&!r}};
+  // 1) Tamamen araba: en yakın değil, ücret + yürüme açısından en iyi yer
+  const yer=[...usable.map(p=>({p,w:hav(p.p,d),u:parkFee(tarife(p),stay,p.free)})).filter(x=>x.w<1.5),...freeP.map(p=>({p,w:hav(p.p,d),u:0})).filter(x=>x.w<1.2)].map(x=>({...x,s:x.u+access(x.w).min*2*valueH/60})).sort((a,b)=>a.s-b.s);
+  const secilen=[yer.find(x=>!x.p.free0),yer.find(x=>x.p.free0)].filter(Boolean);if(!secilen.some(x=>!x.p.free0))secilen.unshift(bilinmez||null);
+  for(const y of secilen){const pk0=y?.p,tp=pk0?pk0.p:d,[rs,det,dn]=await Promise.all([svc.drive(o,tp,t),pk0&&!pk0.free0&&!pk0.bilinmez?detay(pk0):null,round?svc.drive(tp,o,back):[]]),w=pk0?access(hav(tp,d)):{min:5};
+    const L=rs.slice(0,4).map(r=>{const c=cost(o,tp,r),tah=!pk0||pk0.bilinmez,pk=tah?parkFee(SAMPLE_TARIFF,stay,0):pk0.free0?0:parkFee(det.tariff,stay+2*w.min/60,pk0.free);
+      return{mode:'araba',title:'Tamamen araba'+(pk0?.free0?' (ücretsiz yer)':''),cross:r.cross,min:r.min+w.min+4,ret:round?donus(dn,r)+w.min:undefined,tl:c.f+c.g+(pk||0),parts:{yakit:c.f,gecis:c.g,otopark:pk,bilet:0},km:r.km,park:pk0,sample:det?.sample,poly:r.poly,est:r.est,walk:w.min,driveMin:r.min,
+        warn:[...(!pk0?['Varışa yakın otopark bulamadım; otopark ücreti tahmini eklendi.']:pk0.bilinmez?[(pk0.ucret?`Ücret bilgisi: ${pk0.ucret}. Toplama yine de tahmini otopark ücreti eklendi`:'Bu otoparkın ücreti bilinmiyor; tahmini ücret eklendi')+'. Boş yer bilgisi yok.']:kapali(pk0,back)),...kaynak(pk0),...ev]}}).sort((a,b)=>score(a)-score(b));out.push(...L.slice(0,pk0?.free0?1:2))}
+  // 2) Araba + toplu taşıma: önce tahminle ele, sonra en iyi 3'ü ayrıntılı hesapla
+  const yakin=nearStation(o,.9),direct=hav(o,d),cand=[],rail=x=>/rayli|m11|marmaray|metrobus|vapur|motor/.test(x.kind);
+  // Ucuz ön eleme: istasyon başına en iyi 1 ücretli + 1 ücretsiz yer, en çok 25 aday
+  const on=new Map;for(const p of[...usable,...freeP]){const s=nearStation(p.p);if(!s||hav(p.p,d)<1.2||(yakin&&hav(o,p.p)<1.5&&!p.free0)||hav(o,p.p)>direct*1.1+2)continue;
+    const dr=estDrive(o,p.p,t)[0],c=cost(o,p.p,dr),risk=p.osm?120+15*legs*valueH/60:0,q=c.f+c.g+(p.free0?0:parkFee(tarife(p),stay,p.free))+risk+(dr.min+hav(p.p,d)*1.9+s.d*16)*legs*valueH/60,k=s.n.n+!!p.free0,e=on.get(k);if(!e||q<e.q)on.set(k,{p,s,dr,c,risk,q})}
+  for(const{p,s,dr,c,risk}of[...on.values()].sort((a,b)=>a.q-b.q).slice(0,25)){const tr=estTransit(p.p,d,addH(t,(dr.min+4)/60));if(!tr||!tr.segs.some(rail)||tr.segs[0].kind==='otobus')continue;
+    const x={p,s,min:dr.min+4+tr.min,tl:c.f+c.g+fareOf(tr.segs,P).sum*legs+(p.free0?0:parkFee(tarife(p),stay+tr.min*legs/60,p.free))};x.sc=score(x)+risk;cand.push(x)}
+  cand.sort((a,b)=>a.sc-b.sc);const seen=new Set,top=[];for(const c of cand){const k=c.s.n.n+!!c.p.free0;if(seen.has(k))continue;seen.add(k);top.push(c);if(top.length===3)break}
+  await Promise.all(top.map(async c=>{const p=c.p,[drs,det]=await Promise.all([svc.drive(o,p.p,t),p.free0?null:detay(p)]);const dr=drs.map(r=>{const k=cost(o,p.p,r);return{r,s:k.f+k.g+r.min*legs*valueH/60}}).sort((a,b)=>a.s-b.s)[0]?.r;if(!dr)return;
+    const at1=addH(t,(dr.min+4)/60),x=await tt(p.p,d,at1,stay);if(!x||!x.g.segs.some(rail))return;const hours=stay+(x.g.min+(round?x.ret??x.g.min:0))/60,dn=round?await svc.drive(p.p,o,addH(at1,hours)):[],k=cost(o,p.p,dr,addH(at1,hours)),pk=p.free0?0:parkFee(det.tariff,hours,p.free);
+    out.push({mode:'karma',title:'Araba + '+anahat(x.g.segs),cross:dr.cross,min:dr.min+4+x.g.min,ret:x.ret==null?undefined:x.ret+donus(dn,dr)+4,tl:k.f+k.g+(pk||0)+x.bilet,parts:{yakit:k.f,gecis:k.g,otopark:pk,bilet:x.bilet},km:dr.km,park:p,sample:det?.sample,station:c.s.n.n,driveMin:dr.min,segs:x.g.segs,poly:dr.poly,est:dr.est||x.g.est,yok:x.yok,warn:[...kapali(p,addH(at1,hours)),...kaynak(p),...x.warn,...ev,...(hours>24&&stay<=24&&!p.free0?['Yolda geçen süreyle otopark 24 saati aşıyor, ek ücret eklendi.']:[])]})}));
+  // 3) Tamamen toplu taşıma: en hızlısı + karşıya başka türlü geçen bir seçenek
+  const push=x=>out.push({mode:'toplu',title:anahat(x.g.segs)==='Otobüs'?'Tamamen toplu taşıma':'Toplu taşıma: '+anahat(x.g.segs),min:x.g.min,ret:x.ret,tl:x.bilet,parts:{yakit:0,gecis:0,otopark:0,bilet:x.bilet},segs:x.g.segs,est:x.g.est,yok:x.yok,warn:x.warn});
+  const x1=await tt(o,d,t,stay);if(x1){push(x1);const g=x1.g.segs.filter(s=>GECIS.has(s.id)).map(s=>s.id);if(g.length&&isAsia(o)!==isAsia(d)){const x2=await tt(o,d,t,stay,g);if(x2)push(x2)}}
+  // Dönüşü olmayan ya da kapanan otoparklı seçenek hiçbir zaman öne geçmez
+  // Gece çok uzun bekleyen toplu taşıma, zamanı önemseyen birine birinci önerilmez
+  const enHizliAraba=Math.min(...out.filter(x=>x.mode==='araba').map(x=>x.min));
+  out.forEach(x=>{const ilk=(x.segs||[]).find(s=>s.dep);x.uzun=valueH>=150&&x.mode==='toplu'&&((ilk&&ilk.dep-t>60*6e4)||(x.min>100&&x.min>2.5*enHizliAraba));x.kotu=!!(x.yok||x.warn.some(w=>/kapalı\.$/.test(w)||(/duyurusu:/.test(w)&&AGIR.test(w))));x.score=score(x)+(x.uzun?1e4:0)+(x.warn.some(w=>/duyurusu:/.test(w))?10*legs*valueH/60:0)+(x.park?.osm&&x.park.free0?120+15*legs*valueH/60:0)+(x.kotu?1e5:0);x.varis=addH(t,x.min/60)});
+  out.sort((a,b)=>a.score-b.score);
+  // başka seçenekten hem yavaş hem pahalı olanlar geri planda; her türün en iyisi önde kalır
+  const tur={};out.forEach((x,i)=>{x.ilk=!tur[x.mode];tur[x.mode]=1;x.geri=i>0&&!x.ilk&&out.some(y=>y!==x&&!y.kotu&&y.tl<=x.tl&&y.min<=x.min)});
+  return out}
+
+function decodePoly(s){let i=0,a=0,b=0;const r=[];const n=()=>{let q=0,k=0,c;do{c=s.charCodeAt(i++)-63;q|=(c&31)<<k;k+=5}while(c>=32);return q&1?~(q>>1):q>>1};while(i<s.length){a+=n();b+=n();r.push([a/1e5,b/1e5])}return r}
+</script><script>// Örnek kayıt: api.ibb.gov.tr/ispark/Park, 21.12.2026 22:37 (tam liste). Yalnızca sunucusuz önizlemede kullanılır.
+const SNAP_TIME='21.12.2026 22:37';
+const SNAP=`3068|15 Temmuz Şehitler Meydanı Zeminaltı Otoparkı|41.0246|29.0915|1029|593|24 Saat|K|15|ÜMRANİYE|1
+1751|4.Levent PD Açık Otoparkı|41.0836|29.0081|236|77|24 Saat|A|5|KAĞITHANE|1
+2885|Azapkapı Haliç Metro Otoparkı|41.0245|28.9691|80|55|24 Saat|A|5|ŞİŞLİ|1
+2824|Ataköy Metro Durağı Yanı PD Zemin Altı Otoparkı|40.9904|28.8456|150|76|24 Saat|K|0|BAKIRKÖY|1
+1465|Bakırköy İdo Açık Otoparkı|40.9739|28.8761|160|136|24 Saat|A|10|BAKIRKÖY|1
+1104|Balmumcu Katlı Otoparkı|41.0636|29.0109|400|323|24 Saat|K|5|BEŞİKTAŞ|1
+2468|Bebek Açık|41.077|29.0434|30|0|24 Saat|A|0|BEŞİKTAŞ|1
+3479|Beşiktaş Halk Pazarı Açık Otoparkı|41.0496|29.0004|170|79|24 Saat|A|5|BEŞİKTAŞ|1
+1455|Bostancı Açık|40.9523|29.0902|394|327|24 Saat|A|15|KADIKÖY|1
+1456|Bostancı Sahil-Cep Açık Otoparkı|40.9545|29.0885|192|159|24 Saat|A|15|KADIKÖY|1
+2866|Büyük İstanbul Otogarı|41.0402|28.8942|1000|0|24 Saat|A|25|BAYRAMPAŞA|1
+2960|Büyükçekmece Metrobüs Durağı Yanı PD Zemin Altı Otopark|41.0221|28.624|448|72|24 Saat|K|0|BÜYÜKÇEKMECE|1
+1503|Cadde Bostan Açık Otoparkı|40.9636|29.0675|66|29|24 Saat|A|15|KADIKÖY|1
+1467|Cihangir Katlı Otoparkı|41.0318|28.9858|350|0|24 Saat|K|0|BEYOĞLU|1
+3030|Çekmeköy Metro PD Zemin Altı Otoparkı|41.0147|29.1886|175|60|24 Saat|K|15|ÇEKMEKÖY|1
+1653|Deniz Feneri Otoparkı|41.0019|28.9773|175|128|24 Saat|A|5|FATİH|1
+3063|Dudullu Metro PD Zemin Altı Otoparkı|41.0156|29.1633|81|53|07:00-23:30|K|15|ÜMRANİYE|1
+1328|Eski Salı Pazarı|40.9904|29.0338|760|0|24 Saat|A|15|KADIKÖY|1
+1475|Fatih Katlı Otoparkı|41.0198|28.9396|118|17|24 Saat|K|10|FATİH|1
+1591|Feshane PD Açık Otoparkı|41.0463|28.9378|200|163|24 Saat|A|15|EYÜP|1
+2238|Florya Sosyal Tesisleri|40.9614|28.8091|1074|1021|24 Saat|A|15|BAKIRKÖY|1
+1409|Gedikpaşa Katlı Otoparkı|41.0073|28.9633|233|1|24 Saat|K|0|FATİH|1
+3401|Giyimkent Tekstilkent Metro Zemin Altı PD Otoparkı|41.0711|28.8666|256|228|24 Saat|K|10|ESENLER|1
+1525|Hacıosman Metro Yer Altı Otoparkı|41.14|29.0306|422|118|24 Saat|K|15|SARIYER|1
+1470|Haldun Alagaş Katlı Otoparkı|41.0262|29.1052|197|63|24 Saat|K|15|ÜMRANİYE|1
+3235|Haliç Sosyal Tesisleri Otoparkı|41.0277|28.9572|60|34|07:00-00:00|A|15|FATİH|1
+1446|Harbiye Zemin Altı Otoparkı|41.0408|28.9869|142|84|24 Saat|K|5|BEYOĞLU|1
+2332|Haydarpaşa Katlı Otoparkı|41.0048|29.0251|840|710|24 Saat|K|15|ÜSKÜDAR|1
+1127|İshakpaşa Caddesi|41.0079|28.9814|200|1|08:00-18:00|Y|0|FATİH|0
+2430|İspark West İstanbul Marina Açık Otoparkı|40.9639|28.6591|1600|1228|24 Saat|A|15|BEYLİKDÜZÜ|1
+3306|Kabataş Transfer Merkezi Zemin Altı Otoparkı|41.0336|28.9923|160|100|24 Saat|K|20|BEYOĞLU|1
+2918|Kadıköy Hasanpaşa Gazhane Katlı Otoparkı|40.9972|29.0428|310|184|24 Saat|K|15|KADIKÖY|1
+1447|Kadıköy İski Açık Otoparkı|40.9874|29.0207|124|65|24 Saat|A|15|KADIKÖY|1
+1655|Kadıköy Metro Açık Otoparkı|40.9899|29.0217|74|21|24 Saat|A|15|KADIKÖY|1
+3445|Kadıköy Uzunçayır PD Açık Otoparkı|40.9982|29.0569|70|69|06:30-22:00|A|15|KADIKÖY|0
+2808|Kadıköy Yeni Salı Pazarı PD Katlı Otoparkı|40.9969|29.0486|1350|261|24 Saat|K|15|KADIKÖY|1
+1452|Kalamış Açık Otoparkı|40.9687|29.0363|173|105|24 Saat|A|15|KADIKÖY|1
+1105|Kartal İdo Açık Otoparkı|40.8874|29.1881|90|47|24 Saat|A|15|KARTAL|1
+1550|Kartal Sahil Açık Otoparkı|40.8875|29.1901|75|66|24 Saat|A|5|KARTAL|1
+1960|Kazlıçeşme Marmaray Açık Otoparkı|40.9922|28.917|700|637|24 Saat|A|15|ZEYTİNBURNU|1
+1859|Maçka Katlı Otoparkı|41.0484|28.9903|508|268|24 Saat|K|0|ŞİŞLİ|1
+3193|Maltepe Rıhtım Caddesi Açık Otoparkı|40.9258|29.1241|76|17|24 Saat|A|0|MALTEPE|1
+2146|Maltepe Süreyyapaşa Çarşısı Açık Otoparkı|40.9274|29.1225|156|29|24 Saat|A|0|MALTEPE|1
+1599|Maslak Açık Otoparkı|41.1166|29.024|150|132|24 Saat|A|10|SARIYER|1
+1376|Mercan Açık|41.0136|28.9669|130|127|08:00-23:00|A|0|FATİH|1
+1472|Merter Katlı Otoparkı|41.0092|28.8874|1000|840|24 Saat|K|10|GÜNGÖREN|1
+2375|Merter Metro PD Zeminaltı Otoparkı|41.0037|28.8897|242|94|24 Saat|K|10|GÜNGÖREN|1
+1568|Mete Caddesi 1|41.0382|28.9879|18|1|08:00-23:00|Y|15|BEYOĞLU|1
+2709|Millet Caddesi Açık Otoparkı|41.01|28.9461|60|47|24 Saat|A|15|FATİH|1
+3152|Mimar Sinan Zemin Altı Otoparkı|41.0222|29.0169|956|538|24 Saat|K|15|ÜSKÜDAR|1
+1988|Orhangazi Şehir Parkı PD Açık Otoparkı|40.9313|29.1161|5022|4506|24 Saat|A|15|MALTEPE|1
+1343|Ortaköy Açık Otoparkı|41.0504|29.0326|170|135|24 Saat|A|0|BEŞİKTAŞ|1
+3019|Pendik Meydan Zemin Altı Otoparkı|40.8752|29.2324|937|0|24 Saat|K|0|PENDİK|1
+3263|Piyalepaşa Meydanı Zemin Altı Otoparkı|41.0445|28.9674|560|179|24 Saat|K|0|BEYOĞLU|1
+1595|Sabiha Gökçen Açık Otoparkı|40.925|29.308|1056|551|24 Saat|A|15|PENDİK|1
+3239|Samatya Sahil Cep Otoparkı|40.9954|28.932|113|98|24 Saat|A|15|FATİH|1
+1303|Seyrantepe Katlı (Arena Karşısı) 1|41.101|28.9961|1897|1897|24 Saat|K|0|KAĞITHANE|1
+1958|Soğanlık Metro PD Açık Otoparkı|40.9131|29.1925|898|863|24 Saat|A|15|KARTAL|1
+1478|Suadiye Cep Açık Otoparkı|40.9586|29.0732|130|60|24 Saat|A|15|KADIKÖY|1
+2391|Süleymaniye Cami Altı Açık Otoparkı|41.0158|28.961|250|232|06:30-18:30|A|0|FATİH|0
+1730|Sütlüce Miniatürk Yanı|41.057|28.95|320|216|24 Saat|A|15|BEYOĞLU|1
+1469|Şehit Volkan Duysak Katlı Otoparkı|40.9968|28.9039|1000|796|24 Saat|K|5|ZEYTİNBURNU|1
+2855|Şemsipaşa Açık Otoparkı|41.0255|29.0097|47|16|24 Saat|A|0|ÜSKÜDAR|1
+2406|Şişli Zemin Altı Otoparkı|41.0641|28.9992|581|426|24 Saat|K|15|ŞİŞLİ|1
+1993|Tuzla İdo|40.8149|29.3039|300|239|24 Saat|A|15|TUZLA|1
+1468|Ümraniye Katlı Otoparkı|41.0261|29.0953|665|475|24 Saat|K|15|ÜMRANİYE|1
+1487|Vatan Caddesi PD Açık Otoparkı|41.0157|28.9405|397|350|24 Saat|A|5|FATİH|1
+2037|Yenikapı Marmaray Büyük Otoparkı|41.0057|28.9505|324|271|24 Saat|A|15|FATİH|1
+2175|Yenikapı Spor ve Kültür Merkezi PD Açık Otoparkı|41.0006|28.9519|4023|3983|24 Saat|A|15|FATİH|1
+2805|Yenikapı Tünel Üstü Açık Otoparkı|41.0029|28.9534|700|658|24 Saat|A|10|FATİH|1
+3404|Yenimahalle Metro Zemin Altı PD Otoparkı|41.0839|28.8926|114|82|24 Saat|K|15|GAZİOSMANPAŞA|1
+3406|Yeşilpınar Metro Zemin Altı PD Otoparkı|41.081|28.9204|269|112|24 Saat|K|15|EYÜP|1
+2338|19 Mayıs Açık|41.0563|28.9941|65|26|24 Saat|A|0|ŞİŞLİ|1
+3328|4.Levent Servis ve Turizm Araçları Açık Otoparkı|41.0841|29.0054|300|126|24 Saat|A|5|ŞİŞLİ|1
+3412|5. Levent Gaziosmanpaşa Adliyesi Yanı Açık Otoparkı|41.0927|28.9494|250|231|07:00-23:00|A|15|EYÜP|1
+2452|Acıbadem Açık Otoparkı|41.0157|29.0574|100|84|06:30-15:30|A|0|ÜSKÜDAR|0
+1663|Akasyalı Sokak Tenis Kulubü Önü 2|41.0867|29.0109|45|1|08:30-17:30|Y|15|BEŞİKTAŞ|0
+828|Akdeniz Caddesi 4|41.0175|28.9435|27|1|09:00-18:00|Y|15|FATİH|0
+1913|Alibeyköy Cep Otogarı Açık Otoparkı|41.0879|28.9446|116|6|24 Saat|A|25|EYÜP|1
+1912|Alibeyköy Cep Otogarı Otobüs Otoparkı|41.0875|28.9449|5000|4986|24 Saat|A|60|EYÜP|1
+2562|Alibeyköy Yeşiltepe Zemin Altı Otoparkı|41.0797|28.938|159|27|24 Saat|K|15|EYÜP|1
+3201|Altınboynuz Sosyal Tesisleri|41.058|28.9447|70|1|08:00-23:00|A|15|EYÜP|1
+758|Arap Camii Açık Otoparkı|41.0227|28.9723|30|1|09:00-17:00|A|0|BEYOĞLU|0
+1963|Aras Sokak 1|41.0226|28.622|60|60|06:00-14:30|Y|0|BÜYÜKÇEKMECE|0
+2802|Arnavutköy Zemin Altı Otoparkı|41.1838|28.7396|700|470|24 Saat|K|15|ARNAVUTKÖY|1
+1797|Ataköy Atrium AVM|40.9881|28.8459|250|222|08:00-23:00|A|15|BAKIRKÖY|1
+3087|Atatürk Kent Ormanı Otoparkı|41.136|29.0262|200|198|08:00-17:00|A|0|SARIYER|0
+1088|Avcılar İdo|40.9712|28.7185|270|262|13:00-07:00|A|0|AVCILAR|1
+2455|Azerbaycan Dostluk Parkı Zemin Altı Otoparkı|41.0444|28.854|400|172|24 Saat|K|10|BAĞCILAR|1
+2965|Bağcılar Çolakoğlu Zemin Altı Otoparkı|41.0324|28.8345|106|0|24 Saat|K|5|BAĞCILAR|1
+2576|Bağcılar Demirkapı Zemin Altı Otoparkı|41.0499|28.8327|343|53|24 Saat|K|5|BAĞCILAR|1
+3036|Bağcılar Devlet Hastanesi Yanı Zeminaltı Otoparkı|41.0312|28.8696|1310|0|24 Saat|K|15|BAĞCILAR|1
+3071|Bağcılar Emniyet Müdürlüğü Yanı Açık Otoparkı|41.0353|28.8598|100|0|24 Saat|A|0|BAĞCILAR|1
+2873|Bağcılar Göztepe Zemin Altı|41.0567|28.8355|120|0|24 Saat|K|5|BAĞCILAR|1
+3187|Bağcılar Hürriyet Mahallesi Zemin Altı Otoparkı|41.0291|28.8333|355|0|24 Saat|K|10|BAĞCILAR|1
+2916|Bağcılar Kent Meydanı PD Zemin Altı Otoparkı|41.0339|28.8556|1162|0|24 Saat|K|0|BAĞCILAR|1
+3261|Bağcılar Yenimahalle Zemin Altı Otoparkı|41.0425|28.8395|525|166|24 Saat|K|15|BAĞCILAR|1
+2820|Bağcılar Yıldıztepe Katlı Otoparkı|41.0294|28.8556|350|0|24 Saat|K|10|BAĞCILAR|1
+3447|Bahçelievler 23 Nisan Milli Egemenlik Zeminaltı Otoparkı|40.9988|28.8472|732|107|24 Saat|K|10|BAHÇELİEVLER|1
+2993|Bahçelievler Cumhuriyet Zeminaltı Otoparkı|41.0149|28.859|663|0|24 Saat|K|10|BAHÇELİEVLER|1
+2969|Bahçelievler Devlet Hastanesi Yanı Katlı Otoparkı|41.0072|28.8442|740|115|24 Saat|K|0|BAHÇELİEVLER|1
+3051|Bahçelievler Zafer Mh. Zeminaltı Otoparkı|41.0036|28.8351|200|52|24 Saat|K|0|BAHÇELİEVLER|1
+3236|Bahçeşehir Gölet Açık Otoparkı|41.0719|28.6901|200|1|12:00-22:00|A|0|BAŞAKŞEHİR|0
+2350|Bayrampaşa Adapark Katlı Otoparkı|41.0647|28.8875|650|0|24 Saat|K|15|BAYRAMPAŞA|1
+2892|Bayrampaşa Altıntepsi Zemin Altı Otoparkı|41.0393|28.9029|110|0|24 Saat|K|10|BAYRAMPAŞA|1
+2909|Bayrampaşa Atatürk Parkı Zemin Altı Otoparkı|41.0342|28.9123|442|0|24 Saat|K|10|BAYRAMPAŞA|1
+3301|Bayrampaşa Kocatepe Mahallesi Zemin Altı Otoparkı|41.0545|28.8964|241|0|24 Saat|K|10|BAYRAMPAŞA|1
+2053|Bayrampaşa Muratpaşa Yer Altı Otoparkı|41.047|28.9082|300|0|24 Saat|K|15|BAYRAMPAŞA|1
+3175|Bayrampaşa Spor Kompleksi Zemin Altı Otoparkı|41.0446|28.9106|205|0|24 Saat|K|15|BAYRAMPAŞA|1
+3382|Bayrampaşa Şehit Kamil Balkan Zemin Altı Otoparkı|41.0604|28.9008|235|0|24 Saat|K|10|BAYRAMPAŞA|1
+2428|Bayrampaşa Yenidoğan Mahallesi Zemin Altı Otoparkı|41.0395|28.9088|120|0|24 Saat|K|10|BAYRAMPAŞA|1
+3257|Beykoz Sahil Cep Otoparkı|41.1286|29.0953|100|75|08:00-00:00|A|0|BEYKOZ|1
+2273|Beykoz Sosyal Tesisleri|41.1143|29.0888|130|82|08:00-00:00|A|15|BEYKOZ|1
+3072|Beyoğlu Örnektepe Zemin Altı Otoparkı|41.0543|28.9548|143|17|24 Saat|K|0|BEYOĞLU|1
+2150|Bostancı Vergi Dairesi Açık Otoparkı|40.9625|29.1083|155|0|08:00-20:00|A|5|ATAŞEHİR|0
+2854|Bülent Ecevit Kültür Merkezi Açık Otoparkı|40.8852|29.1967|277|261|10:00-21:00|A|0|KARTAL|0
+1192|Büyükçamlıca Korusu Sosyal Tesisleri Önü|41.0264|29.0698|204|111|08:00-00:00|A|0|ÜSKÜDAR|1
+2933|Cemal Kamacı Spor Kompleksi Zemin Altı Otoparkı|41.0536|28.9575|510|0|24 Saat|K|0|KAĞITHANE|1
+2207|Cengiz Topel Yer Altı Katlı Otoparkı|41.0588|28.8643|144|0|24 Saat|K|15|ESENLER|1
+2787|Cevizli Açık Otoparkı|40.9179|29.1712|100|84|08:00-19:00|A|15|KARTAL|0
+782|Cihangir Caddesi 2|41.0319|28.9862|70|1|09:00-19:00|Y|15|BEYOĞLU|0
+537|Cihannuma Yol Üstü 3|41.0459|29.0087|33|1|08:00-23:00|Y|0|BEŞİKTAŞ|1
+539|Cihannuma Yol Üstü 5|41.0489|29.0094|24|1|08:00-23:00|Y|0|BEŞİKTAŞ|1
+540|Cihannuma Yol Üstü 6|41.0455|29.0088|35|1|08:00-23:00|Y|0|BEŞİKTAŞ|1
+3184|Çam Sokak 6|41.0121|28.8882|50|1|08:00-17:00|Y|15|GÜNGÖREN|0
+2905|Çeliktepe Açık Otoparkı|41.0843|29.0056|200|12|24 Saat|A|5|KAĞITHANE|1
+1298|Çengelköy Açık Otoparkı|41.0484|29.0533|500|0|24 Saat|A|15|ÜSKÜDAR|1
+502|Çınar Açık Otoparkı|41.0853|29.0088|65|1|08:00-18:00|A|0|BEŞİKTAŞ|0
+777|Çırağan Sarayı Yol Üstü 1|41.0448|29.0165|40|1|08:00-23:00|Y|15|BEŞİKTAŞ|1
+778|Çırağan Sarayı Yol Üstü 2|41.0445|29.0156|40|1|08:00-23:00|Y|15|BEŞİKTAŞ|1
+2228|Çırpıcı Sosyal Tesisler|41|28.8926|128|0|07:00-00:00|A|15|ZEYTİNBURNU|1
+2030|Dalyan Açık Otoparkı|40.9632|29.0651|92|36|24 Saat|A|15|KADIKÖY|1
+2164|Darüşşafaka Yeraltı Otoparkı|41.1292|29.0252|150|138|08:00-00:00|K|15|SARIYER|1
+595|Dostluk Yurdu 1|41.0071|28.973|33|33|07:00-17:00|Y|15|FATİH|0
+2237|Dragos Sosyal Tesisleri|40.9017|29.1458|100|28|24 Saat|A|15|KARTAL|1
+1505|Dünya Sağlık Sokak 1|41.0352|28.988|50|1|09:00-16:00|Y|0|BEYOĞLU|0
+1522|Ebu Suut Caddesi 1|41.0128|28.9766|35|1|08:00-18:00|Y|0|FATİH|0
+2147|EGS Blokları Açık Otoparkı|40.9863|28.8354|350|290|09:00-19:30|A|60|BAKIRKÖY|0
+2366|Esenler Adem Baştürk Kültür Merkezi Katlı|41.039|28.8846|460|0|24 Saat|K|15|ESENLER|1
+3190|Esenler Havaalanı Mahallesi Zemin Altı Otoparkı|41.0562|28.8674|610|270|24 Saat|K|10|ESENLER|1
+3011|Esenler Menderes Metro İstasyonu Yanı|41.0427|28.8783|68|0|24 Saat|A|5|ESENLER|1
+2822|Esenler Menderes Parkı Zemin Altı Otoparkı|41.0412|28.8729|325|11|24 Saat|K|10|ESENLER|1
+3303|Esenyurt Adile Naşit Bulvarı Zeminaltı Otoparkı|41.0205|28.6859|367|243|24 Saat|K|15|ESENYURT|1
+905|Eyüp Pierloti Caddesi 2|41.0542|28.933|40|1|09:00-22:00|Y|0|EYÜP|0
+2850|Eyüpsultan Akşemsettin Mahallesi Zemin Altı Otoparkı|41.085|28.9258|110|0|24 Saat|K|15|EYÜP|1
+2287|Fatih Akşemsettin Caddesi 1|41.0221|28.9446|23|1|09:00-17:00|Y|15|FATİH|0
+2215|Fatih Çeşmesi Tabiat Parkı Otoparkı|41.1686|28.9448|250|241|06:00-20:00|A|0|SARIYER|0
+1005|Florya Havuzlu Bahçe|40.9764|28.7908|135|1|09:00-23:00|A|0|BAKIRKÖY|1
+1704|Gazi Umur Paşa Sokak 5|41.0589|29.0114|45|1|08:00-17:00|Y|15|BEŞİKTAŞ|0
+3296|Gaziosmanpaşa Meydanı ve Yaşam Merkezi Zemin Altı Otoparkı|41.0606|28.9093|202|0|24 Saat|K|15|GAZİOSMANPAŞA|1
+2971|Gaziosmanpaşa Zemin Altı Otoparkı|41.0796|28.8858|285|0|24 Saat|K|0|GAZİOSMANPAŞA|1
+2242|Gözdağı Sosyal Tesisler Açık Otoparkı|40.893|29.2538|300|215|07:00-23:00|A|0|PENDİK|1
+1879|Gülsuyu Metro PD Yer Altı Otoparkı|40.9237|29.1548|76|0|08:00-00:00|K|15|MALTEPE|1
+1423|Güneş Plajı 1|40.9712|28.79|250|232|24 Saat|A|10|BAKIRKÖY|1
+1461|Güneş Plajı 2|40.9692|28.7951|135|125|08:00-20:00|A|10|BAKIRKÖY|0
+3053|Güngören Nikah Dairesi Zemin Altı otoparkı|41.0363|28.8718|147|0|24 Saat|K|10|GÜNGÖREN|1
+2216|Gürpınar Balık Hali Otoparkı|40.9663|28.6019|1000|430|24 Saat|A|15|BEYLİKDÜZÜ|1
+2848|Halkalı Mahallesi Zemin Altı Otoparkı|41.0359|28.7848|347|197|24 Saat|K|15|KÜÇÜKÇEKMECE|1
+2838|Hamidiye Mahallesi Katlı Otoparkı|41.0949|28.971|450|166|24 Saat|K|15|KAĞITHANE|1
+1987|Haznedar Yer Altı Otoparkı|41.0083|28.8729|540|0|24 Saat|K|0|GÜNGÖREN|1
+377|Hızır Külhani Sokak|41.0202|28.9605|32|1|09:00-17:00|Y|15|FATİH|0
+3173|Hürriyet Mahallesi Zeminaltı Otoparkı|41.0708|28.8951|190|0|24 Saat|K|15|GAZİOSMANPAŞA|1
+157|Ihlamur Dere Caddesi 4|41.047|29.0023|27|1|09:00-17:00|Y|15|BEŞİKTAŞ|0
+1189|İçerenköy Sebze Meyve Hali Otoparkı|40.9766|29.1044|600|600|24 Saat|A|15|ATAŞEHİR|1
+2793|İspark Merter Katlı Otoparkı|41.0097|28.89|900|159|24 Saat|K|10|GÜNGÖREN|1
+507|Kabasakal Medrese Önü|41.0062|28.9789|65|1|08:00-18:30|A|0|FATİH|0
+2811|Kağıthane Harmantepe Zemin Altı Otoparkı|41.0816|28.9907|200|0|24 Saat|K|0|KAĞITHANE|1
+1474|Kartal Hasan Doğan Spor Kompleksi|40.8918|29.1897|773|0|24 Saat|K|15|KARTAL|1
+3434|Kasımpaşa Sosyal Tesisler Otoparkı|41.0296|28.9673|60|35|07:30-23:00|A|0|BEYOĞLU|1
+2994|Kirazlı Metro Durağı PD Açık Otoparkı|41.033|28.8429|112|0|24 Saat|A|5|BAĞCILAR|1
+1529|Kore Şehitleri Caddesi - Yüzbaşı Kaya Aldağon Sokak 2|41.0723|29.0134|40|1|07:00-16:00|Y|15|ŞİŞLİ|0
+2449|Kozyatağı Sebze-Meyve Hali|40.9787|29.1029|1500|1500|24 Saat|A|0|ATAŞEHİR|1
+1206|Kutlugün Sokak 2|41.0061|28.9801|200|1|08:00-18:00|Y|0|FATİH|0
+3074|Küçük Çamlıca|41.0204|29.0653|129|100|08:00-20:00|A|0|ÜSKÜDAR|0
+3127|Küçükçekmece Cennet Mahallesi Meydan Zemin Altı Otoparkı|40.9907|28.783|456|0|24 Saat|K|10|KÜÇÜKÇEKMECE|1
+2554|Küçükçekmece Fevzi Çakmak Meydanı Zemin Altı Otoparkı|41.0076|28.7927|1000|350|24 Saat|K|10|KÜÇÜKÇEKMECE|1
+2882|Küçüksu Kasrı Açık Otoparkı|41.0789|29.0657|98|90|07:00-23:00|A|0|BEYKOZ|1
+220|Levent Hamidiye|41.0861|29.0076|100|1|08:00-19:00|A|0|BEŞİKTAŞ|0
+1138|Levent Metro Yer Altı Otoparkı|41.0811|29.0105|100|100|07:30-19:30|A|5|BEŞİKTAŞ|0
+2335|Maçka Açık Otoparkı|41.046|28.9908|75|61|24 Saat|A|0|ŞİŞLİ|1
+2100|Matbaacılar Sitesi Yanı|41.0234|28.9187|250|198|24 Saat|A|5|ZEYTİNBURNU|1
+1546|Menekşe Plajı Açık Otoparkı|40.9761|28.7766|200|200|24 Saat|A|0|BAKIRKÖY|1
+1471|Mevlana Yer Altı Otoparkı|41.0072|28.9049|1000|824|24 Saat|K|5|ZEYTİNBURNU|1
+2870|Miniatürk Çadır Açık Otoparkı|41.0594|28.9501|250|117|07:00-20:00|A|15|BEYOĞLU|0
+2556|Muallim Naci Açık Otoparkı|41.0561|29.0342|35|13|24 Saat|A|15|BEŞİKTAŞ|1
+569|Oda Kule Önü 1|41.0322|28.9751|24|1|07:00-01:00|Y|0|BEYOĞLU|1
+572|Ortaköy Portakal Yokuşu 1|41.0503|29.0261|15|1|09:00-19:00|Y|15|BEŞİKTAŞ|0
+1039|Öğretmen Evi|40.9723|28.714|80|37|11:00-23:00|A|0|AVCILAR|1
+1466|Pendik Katlı Otoparkı|40.8789|29.2342|120|0|24 Saat|K|15|PENDİK|1
+3073|Pendik Kemal Kalkuz Parkı Zemin Altı Otoparkı|40.8885|29.2427|224|1|09:00-18:00|K|0|PENDİK|0
+2865|Pendik Sahil Engelliler Merkez Önü|40.8735|29.233|100|66|10:00-19:00|A|0|PENDİK|0
+2434|Pendik Sahil İdo|40.8755|29.2369|100|0|07:00-23:00|A|0|PENDİK|1
+248|Pendik Yenimahalle Açık 2 Otoparkı|40.864|29.2723|124|106|11:00-22:00|A|15|PENDİK|0
+297|Perşembe Pazarı 1|41.0252|28.9693|32|1|08:00-17:00|Y|15|BEYOĞLU|0
+597|Pierre Loti Caddesi 3|41.0069|28.9711|36|1|07:00-17:00|Y|0|FATİH|0
+1900|Ragıp Gümüşpala Cad.(Sobacılar Önü)|41.0181|28.969|40|1|07:00-18:00|Y|15|FATİH|0
+415|Ragıp Gümüşpala Camii Önü 1|41.0211|28.9627|35|1|07:00-17:30|Y|0|FATİH|0
+3268|Refik Saydam Caddesi 3|41.032|28.9736|55|1|06:00-23:00|Y|0|BEYOĞLU|1
+2307|Ressam Halim Sokak PD Açık Otoparkı|40.9967|28.8641|120|101|08:00-00:00|A|15|BAHÇELİEVLER|1
+3082|Rumeli Hisarı Sahil Yolu Otoparkı|41.0854|29.0568|20|2|24 Saat|A|0|SARIYER|1
+3273|Sarıyer Büyükdere Fidanlığı|41.1548|29.0268|160|150|08:00-18:00|A|0|SARIYER|0
+3299|Sariyer Ayazağa Mah Vadi İstanbul Önü Açık Otoparkı|41.1106|28.9881|100|93|08:00-20:00|A|0|SARIYER|0
+1486|Siyavuşpaşa Yer Altı Otoparkı|40.9965|28.8532|155|0|24 Saat|K|0|BAHÇELİEVLER|1
+589|Su Terazisi Sokak|41.0046|28.9727|22|1|07:30-17:00|Y|0|FATİH|0
+2948|Suadiye Sahil Açık Otoparkı|40.9562|29.0797|70|30|24 Saat|A|5|KADIKÖY|1
+2799|Sultanbeyli Emir Caddesi Zemin Altı Otoparkı|40.9707|29.2606|130|122|08:00-22:00|K|15|SULTANBEYLİ|0
+2372|Sultanbeyli Kent Meydanı Zemin Altı Otoparkı|40.9667|29.2667|300|209|24 Saat|K|15|SULTANBEYLİ|1
+2410|Sultangazi Zemin Altı Otoparkı|41.0944|28.8649|104|0|24 Saat|K|10|SULTANGAZİ|1
+2088|Süleyman Seba Caddesi 5|41.0432|28.9978|40|1|08:00-18:00|Y|15|BEŞİKTAŞ|0
+2089|Süleyman Seba Caddesi 6|41.0435|28.9967|11|1|08:00-18:00|Y|15|BEŞİKTAŞ|0
+36|Şakayık Sokak 4|41.0518|28.9936|20|1|08:00-16:00|Y|15|ŞİŞLİ|0
+2385|Şehremini Açık Otoparkı 1|41.0135|28.9333|60|1|08:30-20:30|A|0|FATİH|0
+2439|Şirinevler Meydan Zeminaltı Otoparkı|40.9925|28.8496|367|0|24 Saat|K|0|BAHÇELİEVLER|1
+3400|Şişhane Refik Saydam Caddesi 2 Yol Üstü Otoparkı 1|41.0326|28.9743|70|1|06:00-23:00|Y|15|BEYOĞLU|1
+3441|Şişli Kuştepe Zemin Altı Otoparkı|41.072|28.9919|430|225|24 Saat|K|15|ŞİŞLİ|1
+2816|Şişli Rumeli Caddesi Metro Yanı 1|41.0538|28.9868|45|1|08:00-20:00|Y|15|ŞİŞLİ|0
+3332|Tuzla Sahil Cep|40.8168|29.2992|50|37|08:00-00:00|A|0|TUZLA|1
+3057|Tuzla Sahil Zemin Altı Otoparkı|40.8181|29.3004|779|521|24 Saat|K|15|TUZLA|1
+1811|Ulu Camii Açık Otoparkı|40.9982|28.8499|150|99|24 Saat|A|10|BAHÇELİEVLER|1
+2898|Ümraniye Okan Sokak Zeminaltı Otoparkı|41.0284|29.0907|125|18|24 Saat|K|15|ÜMRANİYE|1
+2345|Üsküdar Uzunçayır PD Açık Otoparkı|40.9988|29.0577|105|105|06:00-22:00|A|15|ÜSKÜDAR|0
+1929|Üsküdar Ünalan Açık Otoparkı|40.9979|29.0604|180|172|07:00-17:00|A|0|ÜSKÜDAR|0
+1621|Veteriner Hilmi Sokak Yol Üstü 1|41.0603|28.9892|20|1|08:00-17:00|Y|15|ŞİŞLİ|0
+2441|Yalı Açık Otoparkı|40.9095|29.137|85|80|07:30-22:00|A|0|MALTEPE|0
+459|Yalı Köşkü Caddesi 1|41.0163|28.9759|61|1|07:00-21:00|Y|5|FATİH|0
+2036|Yenikapı Marmaray Küçük Otoparkı|41.0064|28.9504|200|200|07:00-22:00|A|15|FATİH|0
+2920|Yeşilce Zemin Altı Katlı Otoparkı|41.0938|29.0017|676|118|24 Saat|K|0|KAĞITHANE|1
+991|Yeşilköy İstasyon Caddesi 5|40.9603|28.8237|50|1|09:00-17:30|Y|15|BAKIRKÖY|0
+994|Yeşilköy İstasyon Caddesi 7|40.9587|28.8221|40|1|09:00-17:30|Y|15|BAKIRKÖY|0
+974|Yeşilköy Marina 1|40.9576|28.8233|145|1|12:00-23:00|Y|0|BAKIRKÖY|1
+315|Yeşilyurt Çarşı 1|40.9643|28.8379|50|1|09:00-17:30|Y|15|BAKIRKÖY|0
+1133|Yıldız Korusu|41.0514|29.0165|500|1|08:00-21:00|A|0|BEŞİKTAŞ|0`.split('\n').map(r=>{const c=r.split('|');return{parkID:+c[0],parkName:c[1],lat:c[2],lng:c[3],capacity:+c[4],emptyCapacity:+c[5],workHours:c[6],parkType:{K:'KAPALI OTOPARK',A:'AÇIK OTOPARK',Y:'YOL ÜSTÜ'}[c[7]],freeTime:+c[8],district:c[9],isOpen:+c[10]}});
+</script><script>// İSPARK tarifeleri: api.ibb.gov.tr/ispark/ParkDetay, 22.12.2026 07:53. Sıralamada ve canlı ücret alınamazsa kullanılır.
+const TARIFELER={"0-1 Saat : 110,00;1-2 Saat : 140,00;2-4 Saat : 170,00;4-8 Saat : 220,00;8-12 Saat : 260,00;Tam Gün : 370,00": [3068, 2562, 1797, 2824, 3447, 2993, 2969, 3051, 1465, 2350, 2892, 2909, 3301, 2053, 3175, 3382, 2428, 2273, 2150, 2933, 2787, 2228, 2164, 2237, 3063, 2850, 1591, 2238, 1423, 1879, 1461, 3053, 1525, 1470, 2838, 1987, 2793, 2811, 1474, 1550, 1105, 1960, 3193, 2146, 1599, 2100, 2375, 1472, 1471, 1466, 3073, 3019, 2307, 1486, 1469, 2439, 1993, 3057, 1811, 1468, 2898, 2920, 3406], "0-1 Saat : 140,00;1-2 Saat : 180,00;2-4 Saat : 230,00;4-8 Saat : 280,00;8-12 Saat : 370,00;Tam Gün : 450,00": [2338, 1751, 3328, 1104, 2468, 3479, 3072, 1455, 1456, 1503, 2905, 502, 1298, 2030, 1653, 1328, 1475, 3235, 2332, 2918, 2808, 1452, 1138, 2709, 3152, 2870, 3263, 3239, 1478, 2948, 1730, 2385, 2855, 3441, 2406, 1487, 2037, 2036, 2175, 2805], "Tam Gün : 250,00": [3412, 3257, 1546], "Tam Gün : 180,00": [2452, 2242, 2434, 2865, 248, 1958], "0-1 Saat : 170,00;1-2 Saat : 220,00;2-4 Saat : 300,00;4-8 Saat : 370,00;Tam Gün : 500,00": [1663, 828, 539, 537, 540, 777, 778, 2287, 1704, 157, 1529, 572, 2089, 2088, 36, 2816, 1621], "25 Dk-1 Saat : 70,00;1-2 Saat : 80,00;2-3 Saat : 90,00;3-4 Saat : 100,00;4-5 Saat : 110,00;5-6 Saat : 120,00;6-7 Saat : 130,00;7-8 Saat : 140,00;8-9 Saat : 150,00;9-10 Saat : 160,00;10-11 Saat : 170,00;11-12 Saat : 180,00;12-13 Saat : 190,00;13-14 Saat : 200,00;14-15 Saat : 210,00;15-16 Saat : 220,00;16-17 Saat : 230,00;17-18 Saat : 240,00;18-19 Saat : 250,00;19-20 Saat : 260,00;20-21 Saat : 270,00;21-22 Saat : 280,00;22-23 Saat : 290,00;23-24 Saat : 300,00": [1913], "1-2 Saat Otobüs : 10,00": [1912], "Tam Gün : 200,00": [3201, 3087, 1088, 3236, 2854, 1192, 905, 3445, 3434, 3074, 1988, 1039, 3273, 3332, 2345, 2441], "0-1 Saat : 200,00;1-2 Saat : 240,00;2-4 Saat : 300,00;4-8 Saat : 380,00;8-12 Saat : 450,00;Tam Gün : 550,00": [758, 2885, 1467, 1409, 1446, 507, 3306, 1447, 1655, 1859, 1376], "Tam Gün : 160,00": [1963], "0-1 Saat : 80,00;1-2 Saat : 90,00;2-4 Saat : 110,00;4-8 Saat : 140,00;8-12 Saat : 210,00;Tam Gün : 260,00": [2802, 2455, 2965, 2576, 3036, 3071, 2873, 3187, 2916, 3261, 2820, 2960, 2207, 3030, 3190, 2366, 3011, 2822, 3303, 3296, 2971, 3401, 2848, 3173, 2994, 3127, 2554, 2799, 2372, 2410, 3404], "Tam Gün : 420,00": [2866], "0-1 Saat : 220,00;1-2 Saat : 300,00;2-4 Saat : 400,00;4-8 Saat : 500,00;Tam Gün : 600,00": [782, 595, 1505, 1522, 377, 1127, 1206, 1568, 569, 297, 597, 1900, 415, 589, 459], "0-1 Saat : 120,00;1-2 Saat : 160,00;2-4 Saat : 220,00;4-8 Saat : 270,00;Tam Gün : 320,00": [3184, 991, 994, 315], "1-2 Saat : 140,00;2-4 Saat : 180,00;4-8 Saat : 220,00;8-12 Saat : 280,00;Tam Gün : 400,00": [2147], "Tam Gün : 225,00": [2215], "Tam Gün : 240,00": [1005, 2882], "Kamyon : 150,00;Kamyonet/Jeep/Minibüs : 110,00;Tır : 230,00": [2216], "0-3 Saat Otomobil : 70,00;3-5 Saat Otomobil : 90,00;5-8 Saat Otomobil : 120,00;8-12 Saat Otomobil : 140,00;Tam Gün Otomobil : 220,00": [1189, 2449], "0-2 Saat : 160,00;2-4 Saat : 200,00;4-8 Saat : 240,00;8-12 Saat : 280,00;Tam Gün : 400,00": [2430], "Tam Gün : 370,00": [220, 1133], "Tam Gün : 400,00": [2335], "Tam Gün : 350,00": [2556, 1343, 3082], "Tam Gün : 300,00": [3268, 1595, 3299, 2391, 3400, 974], "0-1 Saat : 110,00;1-2 Saat : 140,00;2-4 Saat : 170,00;4-8 Saat : 220,00;8-12 Saat : 260,00;Tam Gün : 370,00;Etkinlik : 350,00": [1303], "Tam Gün : 150,00": [1929]};
+const TARIFE={};for(const t in TARIFELER)for(const i of TARIFELER[t])TARIFE[i]=t;
+</script><script>// Ortak veri katmanı: hem sunucuda hem doğrudan tarayıcıda çalışır (İBB ve OpenStreetMap tarayıcı isteklerine açık).
+const VERI = ((ek = {}) => {
+const IBB = 'https://api.ibb.gov.tr/ispark/';
+const mem = new Map();
+const yolda = new Map();
+// ms sayı ya da sonuca göre süre veren fonksiyon; aynı anda gelen istekler tek sorguyu paylaşır
+async function cached(key, ms, fn) {
+  const c = mem.get(key), sure = v => typeof ms === 'function' ? ms(v) : ms;
+  if (c && Date.now() - c.t < sure(c.v)) return c.v;
+  if (yolda.has(key)) return yolda.get(key);
+  const is = (async () => {
+    try { const v = await fn(); if (mem.size > 800) mem.clear(); mem.set(key, { t: Date.now(), v }); return v; }
+    catch (e) { if (c && Date.now() - c.t < 15 * 60e3) return c.v; throw e; }
+    finally { yolda.delete(key); }
+  })();
+  yolda.set(key, is); return is;
+}
+async function get(url, opt = {}) { const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(opt.bekle || 15000) }); if (!r.ok) throw new Error('Kaynak ' + r.status + ' döndürdü'); return r.json(); }
+const pt = p => { const a = +p?.[0], b = +p?.[1]; if (!(a > 40.5 && a < 41.7 && b > 27.8 && b < 30.2)) throw hata400('Konum İstanbul dışında'); return [a, b]; };
+const hata400 = m => Object.assign(new Error(m), { kod: 400 });
+// OpenStreetMap: sunuculardan biri yoğunsa sıradakini dener
+const OSM = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function osm(q, { bekle = 12000, toplam = 25000, enAz = 0 } = {}) {
+  let son = new Error('OpenStreetMap yanıt vermedi'); const bitis = Date.now() + toplam;
+  for (const s of OSM) {
+    const kalan = Math.min(bekle, bitis - Date.now()); if (kalan < 1000) break;
+    try {
+      const j = await get(s, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', ...ek }, body: 'data=' + encodeURIComponent(q), bekle: kalan });
+      if (j.remark || !Array.isArray(j.elements) || j.elements.length < enAz) throw new Error('OpenStreetMap yanıtı eksik');
+      return j;
+    } catch (e) { son = e; }
+  }
+  throw son;
+}
+const gecerli = (a, b) => Number.isFinite(a) && Number.isFinite(b) && a > 40.5 && a < 41.7 && b > 27.8 && b < 30.2;
+// Yolun bir kenarı parka uygun mu? Koşullu, izinli, ücretli ya da bölgeli kenarlar elenir.
+function kenar(t, k) {
+  const v = x => t[`parking:${k}${x}`] ?? t[`parking:both${x}`];
+  if (!/^(lane|street_side|on_kerb|half_on_kerb|shoulder|yes)$/.test(v('') || '')) return null;
+  if ((v(':access') && !/^(yes|public|permissive)$/.test(v(':access'))) || (v(':restriction') && v(':restriction') !== 'none') || (v(':fee') && v(':fee') !== 'no') || v(':zone') || v(':maxstay') && v(':maxstay') !== 'no') return null;
+  return { ucretsiz: v(':fee') === 'no' };
+}
+function sokaklar(j) {
+  return j.elements.map(e => {
+    const t = e?.tags || {}, a = +e?.center?.lat, b = +e?.center?.lon;
+    if (!gecerli(a, b) || Object.keys(t).some(k => k.startsWith('parking:') && (k.endsWith(':conditional') || k.startsWith('parking:condition')))) return null;
+    const K = [kenar(t, 'left'), kenar(t, 'right')].filter(Boolean); if (!K.length) return null;
+    return { id: 'w' + e.id, name: String(t.name || 'Adsız sokak'), p: [a, b], ucretsiz: K.some(x => x.ucretsiz), sokak: true, osm: true };
+  }).filter(Boolean).sort((x, y) => y.ucretsiz - x.ucretsiz);
+}
+// İSPARK dışındaki, halka açık bütün OpenStreetMap otoparkları
+async function diger() {
+  const j = await osm('[out:json][timeout:35];nwr[amenity=parking][access!~"private|customers|permit|no"](40.80,27.95,41.35,29.70);out center;', { bekle: 40000, toplam: 100000, enAz: 1000 });
+  return (j.elements || []).map(e => { const t = e?.tags || {}, a = +(e?.lat ?? e?.center?.lat), b = +(e?.lon ?? e?.center?.lon); return !gecerli(a, b) || /spark/i.test(`${t.name || ''} ${t.operator || ''}`) ? null
+    : { id: e.type[0] + e.id, name: String(t.name || t.operator || '') || (/street_side|lane/.test(t.parking || '') ? 'Yol kenarı park alanı' : 'Adsız otopark'), p: [+a.toFixed(5), +b.toFixed(5)], cap: parseInt(t.capacity) || null, ucretsiz: t.fee === 'no', ucretli: t.fee === 'yes', kapali: /multi|under/.test(t.parking || ''), sokak: /street_side|lane/.test(t.parking || ''), hours: t.opening_hours || null, osm: true }; }).filter(Boolean);
+}
+
+const parks = () => cached('parks', 60e3, () => get(IBB + 'Park'));
+const park = async id => (await cached('p' + id, 60e3, () => get(IBB + 'ParkDetay?id=' + id)))[0] || null;
+const ariza = async () => ((await cached('ariza', 120e3, () => get('https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetServiceStatuses'))).Data || []).filter(x => x.IsActive).map(x => ({ line: String(x.LineName), msg: String(x.Description).slice(0, 300) }));
+const digerler = () => cached('diger', 864e5, diger);
+const sokak = async q => { const p = pt(q).map(x => x.toFixed(2)); return cached('s' + p, v => v.length ? 864e5 : 6e5, async () => sokaklar(await osm(`[out:json][timeout:11];way[highway~"^(residential|living_street|tertiary|unclassified|secondary|service)$"][~"^parking:(both|left|right)$"~"^(lane|street_side|on_kerb|half_on_kerb|shoulder|yes)$"](around:1500,${p});out center 300;`))); };
+return { cached, get, pt, hata400, parks, park, ariza, digerler, sokak };
+});
+</script><script>const BELEDIYE=[{"id":"b0","name":"Aksaray Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.0076931,28.950291],"cap":150,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Aksaray Mahallesi, Namık Kemal Caddesi No:13, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-aksaray-otoparki/683"},{"id":"b1","name":"Atikali Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.027051,28.944967],"cap":62,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Balat Mahallesi, Mehmet Dede Sokak No:13, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-atikali-otoparki/681"},{"id":"b2","name":"Başkanlık Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.018438,28.941132],"cap":85,"hours":"08:00-17:00","ucret":null,"ucretsiz":false,"adres":"Akşemsettin Mahallesi, Kocasinan Caddesi No:37, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-baskanlik-otoparki/724"},{"id":"b3","name":"Çatladıkapı Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.0017913,28.9732947],"cap":120,"hours":"07:00-23:00","ucret":null,"ucretsiz":false,"adres":"Kennedy Caddesi Sirkeci Sahil Yolu Sultanahmet Kavşağı Karşısı, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-catladikapi-otoparki/690"},{"id":"b4","name":"Draman Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.029415,28.943711],"cap":120,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Dervişali Mahallesi, Draman Caddesi No:14, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-draman-otoparki/689"},{"id":"b5","name":"Duhaniye Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.00187,28.927686],"cap":90,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Sümbülefendi Mahallesi, Bedri Rahmi Eyüboğlu Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-duhaniye-otoparki/687"},{"id":"b6","name":"Emrullah Efendi Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.00895,28.93226],"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Seyyid Ömer Mahallesi, Emrullah Efendi Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-emrullah-efendi-otoparki/2016"},{"id":"b7","name":"Gelenbevi Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.0212541,28.9520342],"cap":62,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Zeyrek Mahallesi, Gelenbevi Sokak No:7, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-gelenbevi-otoparki/682"},{"id":"b8","name":"Hacı Piri Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Sümbül Efendi Mahallesi, Hacı Piri Sokak, 34107, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-haci-piri-otoparki/2516"},{"id":"b9","name":"Hekimoğlu Ali Paşa Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Seyyid Ömer Mahallesi, Hekimoğlu Alipaşa Caddesi, 34098, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-hekimoglu-ali-pasa-otoparki/2513"},{"id":"b10","name":"İMÇ Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.017357,28.957909],"cap":85,"hours":"07:00-21:00","ucret":null,"ucretsiz":false,"adres":"Hacı Kadın Mahallesi, Hızır Külhani Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-imc-otoparki/711"},{"id":"b11","name":"Kadırga Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Kadırga Limanı Caddesi, 34093, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-kadirga-otoparki/2484"},{"id":"b12","name":"Karagümrük Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":40,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Karagümrük Mahallesi, Sofalı Çeşme Caddesi, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-karagumruk-otoparki/2012"},{"id":"b13","name":"Karagümrük Uzunyol Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Karagümrük Mahallesi, Uzunyol Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-karagumruk-uzunyol-otoparki/2266"},{"id":"b14","name":"Kariye Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-kariye-otoparki/2497"},{"id":"b15","name":"Kemikli Burun Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Mevlanakapı Mahallesi, Kalburcu Aralığı Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-kemikli-burun-otoparki/2326"},{"id":"b16","name":"Kumluk Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.0034293,28.9658232],"cap":150,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Şehsuvarbey Mahallesi, Çakmaktaşı Sokak No:1, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-kumluk-otoparki/712"},{"id":"b17","name":"Mevlanakapı Otoparkı 1","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.009566,28.924239],"cap":95,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Mevlanakapı Mahallesi, Bala Tekkesi Sokak No:23-33, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-mevlanakapi-otoparki-1/713"},{"id":"b18","name":"Mevlanakapı Otoparkı 2","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Mevlanakapı Mahallesi, Karabaş Çeşmesi Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-mevlanakapi-otoparki-2/2291"},{"id":"b19","name":"Mimar Sinan Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.024627,28.933868],"cap":70,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Karagümrük Mahallesi, Keçeci Meydanı Sokak No:13, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-mimar-sinan-otoparki/680"},{"id":"b20","name":"Nişanca Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Nişanca Mahallesi, Türkeli Caddesi No:33, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-nisanca-otoparki/2399"},{"id":"b21","name":"Samatya Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.004141,28.944563],"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Cerrahpaşa Mahallesi, Org. Abdurrahman Nafiz Gürman Caddesi, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-samatya-otoparki/685"},{"id":"b22","name":"Seyyid Ömer Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.010477,28.927315],"cap":47,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Seyyid Ömer Mahallesi, Evliya Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-seyyid-omer-otoparki/715"},{"id":"b23","name":"Silivrikapı Spor Köyü Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Sümbül Efendi Mahallesi, Hisaraltı Caddesi, 34107, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-silivrikapi-spor-koyu-otoparki/2514"},{"id":"b24","name":"Süleymaniye Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.015662,28.961929],"cap":90,"hours":"07:00-20:00","ucret":null,"ucretsiz":false,"adres":"Süleymaniye Mahallesi, Şişhane Caddesi, Kanuni Medresesi Sokak No:1, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-suleymaniye-otoparki/714"},{"id":"b25","name":"Tarsuslu Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Mevlanakapı Mahallesi, Necef Sokak No:42, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-tarsuslu-otoparki/2379"},{"id":"b26","name":"Topkapı Cadde Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Topkapı Mahallesi, Topkapı Caddesi, 34093, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-topkapi-cadde-otoparki/2515"},{"id":"b27","name":"Topkapı Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.01802,28.924978],"cap":null,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Topkapı Mahallesi, Paşaodaları Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-topkapi-otoparki/734"},{"id":"b28","name":"Vezir Caddesi Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.0101754,28.9319197],"cap":92,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Seyyid Ömer Mahallesi, Seyitömer Camii Sokak, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-vezir-caddesi-otoparki/688"},{"id":"b29","name":"Yedikule İstasyon Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Yedikule Mahallesi, İstasyon Caddesi No:34, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-yedikule-istasyon-otoparki/2327"},{"id":"b30","name":"Yedikule Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[40.9992219,28.9243064],"cap":65,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Yedikule Mahallesi, Hacı Evhaddin Caddesi, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-yedikule-otoparki/686"},{"id":"b31","name":"Yenikapı Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":[41.002701,28.957036],"cap":120,"hours":"07:00-21:00","ucret":null,"ucretsiz":false,"adres":"Katip Kasım Mahallesi, Kennedy Caddesi No:9, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-yenikapi-otoparki/684"},{"id":"b32","name":"Zeyrek Otoparkı","isletme":"Fatih Belediyesi","ilce":"Fatih","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Zeyrek Mahallesi, Zeyrek Mehmetpaşa Sokak No:2, Fatih/İstanbul","kaynak":"https://www.fatih.bel.tr/tr/main/pages/otoparklar-zeyrek-otoparki/2443"},{"id":"b33","name":"Akçaburgaz Kapalı Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.0771183,28.6296288],"cap":50,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Akçaburgaz Mah. Halil Fahri Orman Cad. 3005. Sok., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b34","name":"Akevler Kapalı Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.0213426,28.6749287],"cap":110,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Akevler Mah. 1015 Sok. / 1057 Sok., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b35","name":"Büyük Osmanlı Camii Altı Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.0769213,28.6315982],"cap":167,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Akçaburgaz Mah. Halil Fahri Orman Cad., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b36","name":"Eskule AVM Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.0343862,28.6803619],"cap":300,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Sultaniye Mah. Doğan Araslı Bulvarı No:170, Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b37","name":"Meydan Kapalı Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.034474,28.678199],"cap":100,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Bağlarçeşme Mah. 1101. Sok., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b38","name":"İstiklal Kapalı Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.0389002,28.6478435],"cap":120,"hours":null,"ucret":null,"ucretsiz":false,"adres":"İstiklal Mah. Cumhuriyet Cad., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b39","name":"Örnek Kapalı Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.0402039,28.671402],"cap":140,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Çınar Mah. 1408. Sok., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b40","name":"Zafer Mahallesi Açık Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.0241912,28.6825183],"cap":32,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Zafer Mah. 132. Sok., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b41","name":"Sonevler Kapalı Otopark","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":null,"cap":250,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Zafer Mah. 115. Sok. No:2, Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b42","name":"Güzelyurt Mahalle Kapalı Otoparkı","isletme":"Esenyurt Belediyesi","ilce":"Esenyurt","p":[41.010915,28.6654472],"cap":75,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Güzelyurt Mah. Yıldırım Beyazıt Cad., Esenyurt/İstanbul","kaynak":"https://esenyurt.bel.tr/otoparklar"},{"id":"b43","name":"Belediye Katlı Otoparkı (Ümraniye)","isletme":"Ümraniye Belediyesi","ilce":"Ümraniye","p":null,"cap":319,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Ümraniye/İstanbul","kaynak":"https://umraniye.bel.tr/tesis/belediye-katli-otoparki/"},{"id":"b44","name":"Zübeyde Hanım Katlı Otoparkı","isletme":"Ümraniye Belediyesi","ilce":"Ümraniye","p":null,"cap":300,"hours":"7/24","ucret":null,"ucretsiz":false,"adres":"Ümraniye/İstanbul","kaynak":"https://umraniye.bel.tr/tesis/zubeyde-hanim-katli-otoparki/"},{"id":"b45","name":"Nikah Sarayı Otoparkı (Ümraniye)","isletme":"Ümraniye Belediyesi","ilce":"Ümraniye","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Ümraniye/İstanbul","kaynak":"https://umraniye.bel.tr/tesislerimiz/oto-parklarimiz/"},{"id":"b46","name":"Osmangazi Millet Bahçesi Otoparkı","isletme":"Ümraniye Belediyesi","ilce":"Ümraniye","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Ümraniye/İstanbul","kaynak":"https://umraniye.bel.tr/tesislerimiz/oto-parklarimiz/"},{"id":"b47","name":"Santral Açık Otopark","isletme":"Ümraniye Belediyesi","ilce":"Ümraniye","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Ümraniye/İstanbul","kaynak":"https://umraniye.bel.tr/tesislerimiz/oto-parklarimiz/"},{"id":"b48","name":"Trabzonpark Millet Bahçesi Otoparkı","isletme":"Ümraniye Belediyesi","ilce":"Ümraniye","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Ümraniye/İstanbul","kaynak":"https://umraniye.bel.tr/tesislerimiz/oto-parklarimiz/"},{"id":"b49","name":"Ümraniye Millet Bahçesi Otoparkı","isletme":"Ümraniye Belediyesi","ilce":"Ümraniye","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Ümraniye/İstanbul","kaynak":"https://umraniye.bel.tr/tesislerimiz/oto-parklarimiz/"},{"id":"b50","name":"Gültepe-Telsizler-Ortabayır Kapalı Otoparkı","isletme":"Kağıthane Belediyesi","ilce":"Kağıthane","p":null,"cap":440,"hours":null,"ucret":"İlk 30 dakika ücretsiz (sonrası kaynakta belirtilmemiş)","ucretsiz":false,"adres":"Kağıthane/İstanbul","kaynak":"https://www.kagithane.istanbul/guncel/haber_detail/K%C3%82GITHANEDE-OTOPARK-KAPASITESI-YENI-PROJELERLE-ARTIRILIYOR/674/12283/0"},{"id":"b51","name":"Yeni Kültür Merkezi Otoparkı (Kağıthane)","isletme":"Kağıthane Belediyesi","ilce":"Kağıthane","p":null,"cap":513,"hours":null,"ucret":"İlk 30 dakika ücretsiz (sonrası kaynakta belirtilmemiş)","ucretsiz":false,"adres":"Kağıthane/İstanbul","kaynak":"https://www.kagithane.istanbul/guncel/haber_detail/K%C3%82GITHANEDE-OTOPARK-KAPASITESI-YENI-PROJELERLE-ARTIRILIYOR/674/12283/0"},{"id":"b52","name":"Gültepe Kültür Merkezi Otoparkı","isletme":"Kağıthane Belediyesi","ilce":"Kağıthane","p":null,"cap":245,"hours":null,"ucret":"İlk 30 dakika ücretsiz (sonrası kaynakta belirtilmemiş)","ucretsiz":false,"adres":"Kağıthane/İstanbul","kaynak":"https://www.kagithane.istanbul/guncel/haber_detail/K%C3%82GITHANEDE-OTOPARK-KAPASITESI-YENI-PROJELERLE-ARTIRILIYOR/674/12283/0"},{"id":"b53","name":"Hürriyet Kapalı Otoparkı","isletme":"Kağıthane Belediyesi","ilce":"Kağıthane","p":null,"cap":220,"hours":null,"ucret":"İlk 30 dakika ücretsiz (sonrası kaynakta belirtilmemiş)","ucretsiz":false,"adres":"Hürriyet Mahallesi, Kağıthane/İstanbul","kaynak":"https://www.kagithane.istanbul/guncel/haber_detail/K%C3%82GITHANEDE-OTOPARK-KAPASITESI-YENI-PROJELERLE-ARTIRILIYOR/674/12283/0"},{"id":"b54","name":"Çeliktepe Kapalı Otoparkı","isletme":"Kağıthane Belediyesi","ilce":"Kağıthane","p":null,"cap":168,"hours":null,"ucret":"İlk 30 dakika ücretsiz (sonrası kaynakta belirtilmemiş)","ucretsiz":false,"adres":"Çeliktepe Mahallesi, Kağıthane/İstanbul","kaynak":"https://www.kagithane.istanbul/guncel/haber_detail/K%C3%82GITHANEDE-OTOPARK-KAPASITESI-YENI-PROJELERLE-ARTIRILIYOR/674/12283/0"},{"id":"b55","name":"Merkez Açık Otoparkı (Kağıthane)","isletme":"Kağıthane Belediyesi","ilce":"Kağıthane","p":null,"cap":75,"hours":null,"ucret":"İlk 30 dakika ücretsiz (sonrası kaynakta belirtilmemiş)","ucretsiz":false,"adres":"Kağıthane/İstanbul","kaynak":"https://www.kagithane.istanbul/guncel/haber_detail/K%C3%82GITHANEDE-OTOPARK-KAPASITESI-YENI-PROJELERLE-ARTIRILIYOR/674/12283/0"},{"id":"b56","name":"Cendere Yeşil Vadi Otoparkı","isletme":"Kağıthane Belediyesi","ilce":"Kağıthane","p":null,"cap":71,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Kağıthane/İstanbul","kaynak":"https://www.kagithane.istanbul/guncel/haber_detail/K%C3%82GITHANEDE-OTOPARK-KAPASITESI-YENI-PROJELERLE-ARTIRILIYOR/674/12283/0"},{"id":"b57","name":"İstanbul Havalimanı Otoparkı","isletme":"İGA İstanbul Havalimanı","ilce":"Arnavutköy","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"İstanbul Havalimanı, Arnavutköy/İstanbul","kaynak":"https://www.istairport.com/havalimani/havalimani-ulasim/havalimani-otopark/"},{"id":"b58","name":"Sabiha Gökçen Havalimanı Otoparkı","isletme":"İSG","ilce":"Pendik","p":null,"cap":null,"hours":null,"ucret":null,"ucretsiz":false,"adres":"Terminal binasının karşısı, Sabiha Gökçen Havalimanı, Pendik/İstanbul","kaynak":"https://www.eleman.net/is-rehberi/pratik-bilgiler/sabiha-gokcen-otopark-ucretleri-h16437"}];</script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),tl=x=>Math.round(x).toLocaleString('tr-TR')+' ₺',dk=m=>{m=Math.round(m);return m<60?m+' dk':Math.floor(m/60)+' sa '+(m%60?m%60+' dk':'')},fold=s=>s.toLocaleLowerCase('tr').replace(/[ıİ]/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c').replace(/â/g,'a').replace(/\u0307/g,''),title=s=>s.toLocaleLowerCase('tr').replace(/(^|\s)\S/g,c=>c.toLocaleUpperCase('tr'));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('karsiya.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('karsiya.'+k,JSON.stringify(v))}catch{}}};
+const S=store.get('ayar',{}),car=Object.assign({name:'Fiat Egea 1.4',fuel:'benzin',cons:7.6,sec:false},S.car),prices=()=>({...PRICES,...S.P});
+let ariza=[],diger=[],sokak=[],sokakAd='',digerDurum='',whenTouched=false,free=store.get('free',[]),parks=[],cfg=null,kod=store.get('kod',''),valueH=store.get('oncelik',200),picking=null,last=null,filt='hepsi',selId=null,lastFail=0;
+const PLACES=Object.entries({'Acıbadem':[41.006,29.043],'Altunizade':[41.022,29.045],'Arnavutköy (ilçe)':[41.185,28.74],'Arnavutköy (Boğaz)':[41.067,29.043],'Bahçeşehir':[41.07,28.69],'Balat':[41.031,28.948],'Beylerbeyi':[41.044,29.045],'Beyoğlu':[41.033,28.977],'Büyükçekmece':[41.021,28.585],'Büyükdere':[41.16,29.045],'Caddebostan':[40.966,29.064],'Çamlıca':[41.027,29.069],'Çatalca':[41.143,28.461],'Dudullu':[41.016,29.162],'Emirgan':[41.104,29.056],'Erenköy':[40.972,29.075],'Fenerbahçe':[40.976,29.037],'Fikirtepe':[40.993,29.05],'Gayrettepe':[41.068,29.011],'Göktürk':[41.182,28.89],'Göztepe':[40.979,29.06],'Halkalı':[41.036,28.785],'İkitelli':[41.071,28.802],'İstanbul Havalimanı':[41.2615,28.7425],'İstinye':[41.113,29.056],'Kasımpaşa':[41.031,28.968],'Kayaşehir':[41.12,28.767],'Kurtköy':[40.911,29.297],'Kuzguncuk':[41.036,29.03],'Küçükçekmece':[40.991,28.772],'Küçükyalı':[40.947,29.115],'Merter':[41.008,28.892],'Samandıra':[40.984,29.231],'Sancaktepe':[40.991,29.229],'Sefaköy':[40.997,28.797],'Seyrantepe':[41.101,28.997],'Silivri':[41.074,28.248],'Suadiye':[40.96,29.082],'Sultangazi':[41.106,28.861],'Şile':[41.176,29.61],'Şirinevler':[40.992,28.846],'Şişhane':[41.028,28.973],'Tarabya':[41.138,29.056],'Topkapı':[41.019,28.919],'Yenibosna':[40.99,28.836],'Yeniköy':[41.122,29.07],'Zincirlikuyu':[41.066,29.013],'Aksaray':[41.0105,28.95],'Ataköy':[40.982,28.853],'Ataşehir':[40.9925,29.1245],'Avcılar':[40.98,28.7175],'Bağcılar':[41.0345,28.856],'Bahçelievler':[40.999,28.861],'Bakırköy':[40.98,28.874],'Başakşehir':[41.095,28.8],'Bayrampaşa':[41.045,28.91],'Bebek':[41.077,29.043],'Beşiktaş':[41.0425,29.0065],'Beykoz':[41.128,29.098],'Beylikdüzü':[41.0,28.64],'Beyazıt':[41.0105,28.964],'Bostancı':[40.955,29.095],'Cihangir':[41.0315,28.984],'Çekmeköy':[41.035,29.18],'Çengelköy':[41.05,29.052],'Eminönü':[41.017,28.972],'Esenler':[41.038,28.888],'Esenyurt':[41.034,28.68],'Etiler':[41.081,29.034],'Eyüpsultan':[41.048,28.934],'Fatih':[41.0185,28.941],'Florya':[40.973,28.79],'Gaziosmanpaşa':[41.06,28.91],'Güngören':[41.02,28.876],'Kabataş':[41.0335,28.992],'Kadıköy':[40.9905,29.025],'Kağıthane':[41.081,28.973],'Karaköy':[41.0225,28.9755],'Kartal':[40.8895,29.19],'Kavacık':[41.091,29.093],'Kozyatağı':[40.975,29.098],'Levent':[41.079,29.013],'Maltepe':[40.925,29.131],'Maslak':[41.112,29.021],'Mecidiyeköy':[41.066,28.995],'Moda':[40.984,29.026],'Nişantaşı':[41.05,28.992],'Ortaköy':[41.0475,29.026],'Pendik':[40.878,29.234],'Sabiha Gökçen Havalimanı':[40.905,29.313],'Sarıyer':[41.167,29.05],'Sirkeci':[41.0145,28.977],'Sultanahmet':[41.006,28.977],'Sultanbeyli':[40.967,29.267],'Şişli':[41.061,28.988],'Taksim':[41.037,28.985],'Tuzla':[40.817,29.302],'Ümraniye':[41.025,29.098],'Üsküdar':[41.0255,29.0155],'Yenikapı':[41.005,28.951],'Yeşilköy':[40.961,28.824],'Zeytinburnu':[40.99,28.904]});
+
+// Sunucu yoksa veriyi tarayıcı doğrudan çeker
+const V=VERI(),DOGRU={parks:()=>V.parks(),ariza:()=>V.ariza(),sokak:(q,b)=>V.sokak(b.p),park:q=>V.park(+q.split('=')[1]),
+ async diger(){const k=store.get('osm',null);if(k&&Date.now()-k.t<7*864e5)return k.v;try{const v=await V.digerler();store.set('osm',{t:Date.now(),v});return v}catch(e){if(k)return k.v;throw e}}};
+async function api(path,body){if(cfg?.dogrudan)return DOGRU[path.split('?')[0]](path,body);for(let i=0;i<2;i++){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'x-kod':encodeURIComponent(kod),...(body?{'content-type':'application/json'}:{})},body:body&&JSON.stringify(body)});if(r.status===401){kod=await askKod();store.set('kod',kod);continue}const j=await r.json();if(!r.ok)throw Error(j.hata||r.status);return j}throw Error('Kod yanlış')}
+let kodP;const askKod=()=>kodP||=new Promise(ok=>{note('<form id="kf" class="row"><label for="kd">Uygulama kodu<input id="kd" type="text" autocomplete="off"></label><button class="b">Aç</button></form>',1);$('kf').onsubmit=e=>{e.preventDefault();ok($('kd').value.trim());$('note').hidden=true;kodP=null}});
+function note(h){$('note').innerHTML=h;$('note').hidden=!h}
+
+// --- veri kaynakları ---
+const toPark=x=>({id:x.parkID,name:x.parkName,p:[+x.lat,+x.lng],cap:+x.capacity||0,empty:+x.emptyCapacity||0,hours:x.workHours,type:x.parkType,free:+x.freeTime||0,district:x.district,open:x.isOpen,tarife:TARIFE[x.parkID]});
+const gfail=e=>{lastFail=Date.now();console.warn(e)};
+const svc={
+ async drive(o,d,t){if(cfg?.google)try{const r=await api('route',{mode:'drive',o,d,t:+t});if(r.length)return r.map(x=>{const pts=decodePoly(x.poly||'');return{...x,poly:pts,cross:crossingOf(pts)}}).sort((a,b)=>a.min-b.min)}catch(e){gfail(e)}return estDrive(o,d,t)},
+ async transit(o,d,t,skip){if(cfg?.google&&!skip)try{const r=await api('route',{mode:'transit',o,d,t:+t});if(r.length)return r[0]}catch(e){gfail(e)}return estTransit(o,d,t,skip)},
+ async detail(p){if(cfg)try{const x=await api('park?id='+p.id);if(x)return{...x,tariff:x.tariff}}catch(e){console.warn(e)}return{tariff:p.tarife||SAMPLE_TARIFF,sample:!p.tarife}}};
+async function loadDiger(){diger=BELEDIYE.slice();if(!cfg){digerDurum='Bu önizlemede yalnızca belediye ve havalimanı kayıtları var. Canlı sürüm OpenStreetMap’teki halka açık otoparkları da çeker.';return}digerDurum='OpenStreetMap otoparkları yükleniyor…';try{const a=await api('diger');diger=[...BELEDIYE,...a];digerDurum=a.length.toLocaleString('tr-TR')+' OpenStreetMap kaydı yüklendi.'}catch(e){digerDurum='OpenStreetMap şu an yanıt vermiyor; biraz sonra sayfayı yenile.'}if(filt==='diger')drawParks()}
+const sokakBel=new Map(),sokakHata=new Map();async function sokakGetir(p,sessiz){if(!cfg)return[];const k=p.map(x=>x.toFixed(2)).join();if(sokakBel.has(k))return sokakBel.get(k);if(sessiz&&Date.now()-(sokakHata.get(k)||0)<18e4)return[];const is=api('sokak',{p}).then(a=>{sokakBel.set(k,a);sokakHata.delete(k);return a});is.catch(()=>{});try{const a=await Promise.race([is,new Promise((_,no)=>setTimeout(no,sessiz?2500:30000))]);return a}catch(e){sokakHata.set(k,Date.now());if(!sessiz)throw Error('Sokak verisi şu an alınamadı, biraz sonra dene.');return[]}}
+const merkez=()=>myLoc?{n:'Konumun',p:myLoc}:last?last.d:{n:'Taksim',p:[41.037,28.985]};
+function digerSatir(x,d){return`<button class="p" data-dg="${esc(x.id)}"><b style="font-size:17px;color:${x.ucretsiz?'var(--ok)':'var(--mut)'}">${x.ucretsiz?'Ücretsiz':x.ucret?'Ücreti var':x.ucretli?'Ücretli':'Ücret ?'}</b><span><strong>${esc(x.name)}</strong><span class="mut">${[x.isletme,x.cap?x.cap+' yer':'',d<90?(d<1?Math.round(d*1000/50)*50+' m':d.toFixed(1).replace('.',',')+' km'):'konumu haritada yok'].filter(Boolean).map(esc).join(', ')}</span></span></button>`}
+function openDiger(id){const x=[...diger,...sokak].find(a=>a.id===id);if(!x)return;selId=null;$('lst').hidden=true;const D=$('det'),st=x.p&&nearStation(x.p);D.hidden=false;const url=x.p?gmaps(null,x.p,'driving'):'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.name+' '+(x.adres||'')+' İstanbul');
+ D.innerHTML=`<button class="b" id="bk">Listeye dön</button><h2 style="margin-top:16px">${esc(x.name)}</h2><p class="mut">${esc(x.adres||x.isletme||'')}</p><dl><dt>Boş yer</dt><dd>Anlık veri yok</dd>${x.cap?`<dt>Kapasite</dt><dd>${x.cap}</dd>`:''}<dt>Ücret</dt><dd>${esc(x.ucret||(x.ucretsiz?'Ücretsiz görünüyor':x.ucretli?'Ücretli, tarife yok':'Bilinmiyor'))}</dd><dt>Çalışma saati</dt><dd>${esc(x.hours||'Bilinmiyor')}</dd>${st?`<dt>Yakın istasyon</dt><dd>${esc(st.n.n)}, ${esc(st.n.l.ad)}</dd>`:''}<dt>Kaynak</dt><dd>${x.kaynak?`<a href="${esc(x.kaynak)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.isletme||'Resmî site')}</a>`:x.osm?'© OpenStreetMap katkıcıları':'Resmî kaynak doğrulanamadı'}</dd></dl>${x.osm?`<p class="w" style="margin-bottom:12px">${x.sokak?'Haritaya gönüllülerin girdiği bilgi. Park yasağı, ücret ve garaj önü için tabelaya ve yere mutlaka bak.':'Haritaya gönüllülerin girdiği bilgi; yerinde kontrol et.'}</p>`:''}<a class="b pri" target="_blank" rel="noopener" href="${esc(url)}">Google Haritalar ile git</a>`;$('bk').onclick=()=>{D.hidden=true;$('lst').hidden=false};if(x.p)M?.go(x.p,16)}
+let digerGorunen=[];
+function drawDiger(){const q=fold($('q').value.trim()),yer=q&&PLACES.find(([n])=>fold(n)===q),c=yer?{n:yer[0],p:yer[1]}:merkez(),src=filt==='sokak'?sokak:diger;
+ const L=src.map(x=>({x,d:x.p?hav(x.p,c.p):99})).filter(o=>!q||yer||filt==='sokak'||fold([o.x.name,o.x.isletme,o.x.ilce,o.x.adres].join(' ')).includes(q)).sort((a,b)=>a.d-b.d).slice(0,80);digerGorunen=L.filter(o=>o.x.p).map(o=>o.x);
+ $('list').innerHTML=(filt==='sokak'?`<p class="mut" style="margin:8px 0">Yukarıya semt yaz, sonra düğmeye bas. Kaynak OpenStreetMap; her sokak kayıtlı değildir. “Ücret ?” yazanlarda ücret ya da yasak olabilir, tabelaya bak.</p><button type="button" class="b" id="sokb">${esc(c.n)} çevresindeki sokakları bul</button><p class="w" id="sokm" style="margin-top:8px">${cfg?'':'Sokak araması canlı sürümde çalışır.'}</p>`:`<p class="mut" style="margin:8px 0">${esc(digerDurum)} ${esc(c.n)} için yakından uzağa. Bu otoparkların anlık boş yer bilgisi yok; OpenStreetMap kayıtlarında herkese açık olduğu da doğrulanmış değil.</p>`)+L.map(o=>digerSatir(o.x,o.d)).join('');
+ if($('sokb'))$('sokb').onclick=async()=>{if(!cfg)return;$('sokm').textContent='Aranıyor…';try{sokak=await sokakGetir(c.p);sokakAd=c.n;if(sokak.length)drawParks();else $('sokm').textContent=c.n+' çevresinde kayıtlı sokak bulunamadı.'}catch(e){$('sokm').textContent=e.message}};drawMarks()}
+async function loadAriza(){try{ariza=await api('ariza')}catch(e){console.warn(e)}}
+async function loadParks(){try{const a=await api('parks');parks=a.map(toPark).filter(x=>x.p[0]>40);$('stat').innerHTML='<b>'+parks.filter(p=>trust(p)==='iyi').reduce((s,p)=>s+p.empty,0).toLocaleString('tr-TR')+'</b> boş yer<br>canlı, '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}catch(e){$('stat').textContent='İSPARK verisi alınamadı, yeniden denenecek'}drawParks()}
+
+// --- harita: Google anahtarı varsa Google, yoksa OpenStreetMap, önizlemede hat şeması ---
+let M=null;const mapReady={};
+const colorOf=p=>({iyi:p.empty/p.cap>.25?'#0b7a45':'#b06400',bilinmiyor:'#5f747b',supheli0:'#5f747b',supheli:'#5f747b',kapali:'#8b9ba0'}[trust(p)]);
+function leafletMap(live){const m=window.L?.map?window.L.map('map',{preferCanvas:true}).setView([41.02,28.99],11):null;if(!m){$('map').innerHTML='<p class="mut" style="padding:20px">Harita yüklenemedi. Liste ve yol planı çalışmaya devam eder.</p>';return null}const G=window.L;
+ if(live)(location.protocol==='file:'?G.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap katkıcıları, HOT, OSM France'}):G.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap katkıcıları'})).addTo(m);
+ else{G.polyline(BOSPHORUS.slice(2),{color:'#7fb9c6',weight:26,opacity:.55,interactive:false}).addTo(m);LINES.filter(l=>l.id!=='M1B').forEach(l=>{G.polyline(l.st.map(s=>s.p),{color:l.renk,weight:l.id==='MR'?5:3,opacity:.65,interactive:false}).addTo(m)});for(const[n,p]of PLACES)if(['Bakırköy','Fatih','Taksim','Levent','Kadıköy','Üsküdar','Kartal','Pendik','Ümraniye','Sarıyer','Beylikdüzü','Bostancı'].includes(n))G.marker(p,{interactive:false,icon:G.divIcon({className:'',html:`<span style="font-weight:800;font-size:13px;color:light-dark(#0b2730,#eef7f7);white-space:nowrap">${n}</span>`,iconAnchor:[-10,20]})}).addTo(m)}
+ const a=G.layerGroup().addTo(m),r=G.layerGroup().addTo(m);m.on('click',e=>onMap([e.latlng.lat,e.latlng.lng]));
+ return{marks(list){a.clearLayers();for(const x of list)G.marker(x.p,{title:x.t,icon:G.divIcon({className:'',html:`<div class="mk" style="width:${x.w}px;height:24px;background:${x.c}">${esc(x.s)}</div>`,iconSize:[x.w,24]})}).on('click',x.f).addTo(a)},line(sets){r.clearLayers();let all=[];for(const x of sets){G.polyline(x.p,{color:x.c,weight:5,dashArray:x.d?'3 9':null}).addTo(r);all.push(...x.p)}if(all.length)m.fitBounds(all,{padding:[40,40]})},go(p,z=15){m.setView(p,z)},size(){m.invalidateSize()}}}
+async function googleMap(key){await new Promise((ok,no)=>{window.__gm=ok;window.gm_authFailure=()=>note('Google haritası açılmadı: tarayıcı anahtarını ve site kısıtını kontrol et.');const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&callback=__gm&language=tr&region=TR&loading=async';s.onerror=no;document.head.append(s);setTimeout(no,12000)});
+ const g=google.maps,m=new g.Map($('map'),{center:{lat:41.02,lng:28.99},zoom:11,streetViewControl:false,mapTypeControl:false}),ll=p=>({lat:p[0],lng:p[1]});new g.TrafficLayer({map:m});m.addListener('click',e=>onMap([e.latLng.lat(),e.latLng.lng()]));let a=[],r=[];
+ return{marks(list){a.forEach(x=>x.setMap(null));a=list.map(x=>{const k=new g.Marker({map:m,position:ll(x.p),title:x.t,label:{text:x.s,color:'#fff',fontWeight:'700',fontSize:'11px'},icon:{path:`M${-x.w/2} -12h${x.w}v24h${-x.w}z`,fillColor:x.c,fillOpacity:1,strokeColor:'#fff',strokeWeight:2}});k.addListener('click',x.f);return k})},line(sets){r.forEach(x=>x.setMap(null));const b=new g.LatLngBounds;r=sets.map(x=>{x.p.forEach(q=>b.extend(ll(q)));return new g.Polyline({map:m,path:x.p.map(ll),strokeColor:x.c,strokeWeight:5,strokeOpacity:x.d?.5:.9})});if(sets.length)m.fitBounds(b,40)},go(p,z=15){m.setCenter(ll(p));m.setZoom(z)},size(){}}}
+
+// --- otopark listesi ---
+const T={iyi:'',kapali:'Şu an kapalı',bilinmiyor:'Yol üstü, sayı güvenilir değil',supheli0:'Dolu görünüyor ya da veri gelmiyor',supheli:'Tamamen boş görünüyor, sayı şüpheli'};
+const CH=[['hepsi','İSPARK'],['diger','Diğer otoparklar'],['sokak','Sokakta park'],['bos','Boş yer olan'],['aktarma','Metro yanında'],['kapali','Kapalı otopark'],['acik','Açık otopark'],['ucretsiz','Ücretsiz yerlerim']];
+function shown(){const q=fold($('q').value.trim());return parks.filter(p=>(!q||fold(p.name+' '+p.district).includes(q))&&(filt==='hepsi'||filt==='bos'&&trust(p)==='iyi'||filt==='aktarma'&&nearStation(p.p,.5)||filt==='kapali'&&p.type==='KAPALI OTOPARK'||filt==='acik'&&p.type==='AÇIK OTOPARK')).sort((a,b)=>(trust(b)==='iyi')-(trust(a)==='iyi')||b.empty-a.empty)}
+function drawParks(){$('chips').innerHTML=CH.map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="${filt===k}">${n}</button>`).join('');$('lh').textContent={diger:'Diğer otoparklar',sokak:'Sokakta park'}[filt]||'Otoparklarda boş yer';if(filt==='diger'||filt==='sokak')return drawDiger();const s=shown();
+ $('list').innerHTML=(filt==='ucretsiz'?free.map(x=>`<button class="p" data-free="${esc(x.id)}"><b style="font-size:17px">Ücretsiz</b><span><strong>${esc(x.name)}</strong><span class="mut">${x.dolu&&Date.now()-x.dolu<36e5?'Az önce dolu işaretlendi':x.osm?'OpenStreetMap kaydı':'Senin eklediğin yer'}</span></span></button>`).join('')||'<p class="mut" style="padding:16px 0">Henüz yer eklemedin. Arabam sekmesinden ekleyebilirsin.</p>':s.map(p=>{const t=trust(p),ok=t==='iyi';return`<button class="p" data-id="${p.id}" style="--c:${colorOf(p)}"><b style="color:${ok?(p.empty/p.cap>.25?'var(--ok)':'var(--mid)'):'var(--mut)'}">${ok?p.empty.toLocaleString('tr-TR'):'?'}</b><span><strong>${esc(p.name)}</strong><span class="mut">${esc(title(p.district))}, ${p.cap.toLocaleString('tr-TR')} yer${T[t]?'. '+T[t]:''}</span><span class="k" style="display:block"><i style="width:${ok?Math.min(100,p.empty/p.cap*100):0}%"></i></span></span></button>`}).join('')||'<p class="mut" style="padding:16px 0">Bu aramaya uyan otopark yok.</p>');drawMarks()}
+function drawMarks(){const dg=filt==='diger'||filt==='sokak';M?.marks([...(dg?digerGorunen.map(x=>({p:x.p,t:x.name,s:x.ucretsiz?'0₺':'P',w:x.ucretsiz?32:24,c:x.ucretsiz?'#0b7a45':'#5b4a8a',f:()=>{tab('park');openDiger(x.id)}})):[]),...(dg?[]:parks).map(p=>({p:p.p,t:p.name,s:trust(p)==='iyi'?String(p.empty):'?',w:trust(p)==='iyi'?Math.max(28,10+String(p.empty).length*8):22,c:colorOf(p),f:()=>{tab('park');openPark(p.id)}})),...free.map(x=>({p:x.p,t:x.name,s:'0₺',w:32,c:'#d63c17',f:()=>window.open(gmaps(null,x.p,'driving'),'_blank')}))])}
+const gmaps=(o,d,m)=>`https://www.google.com/maps/dir/?api=1${o?'&origin='+o.map(x=>x.toFixed(5)):''}&destination=${d.map(x=>x.toFixed(5))}&travelmode=${m}`;
+async function openPark(id){const p=parks.find(x=>x.id===id);if(!p)return;selId=id;$('lst').hidden=true;const D=$('det');D.hidden=false;const draw=x=>{const t=trust(p),s=nearStation(p.p),upd=x?.updateDate?.match(/(\d+)\.(\d+)\.(\d+) (\d+):(\d+)/),age=upd?Math.round((Date.now()-new Date(+upd[3],upd[2]-1,+upd[1],+upd[4],+upd[5]))/6e4):null;
+ D.innerHTML=`<button class="b" id="bk">Listeye dön</button><h2 style="margin-top:16px">${esc(p.name)}</h2><p class="mut">${esc(x?.address||title(p.district))}</p><p style="margin-top:14px;color:${t==='iyi'?'var(--ok)':'var(--mut)'}"><span class="big">${t==='iyi'?p.empty:'?'}</span> ${t==='iyi'?'boş yer':T[t]}</p><p class="mut">Toplam ${p.cap} yer${age==null?'':age>60?`. <b class="w">Sayım ${dk(age)} önce, eski olabilir</b>`:`, sayım ${Math.max(0,age)} dk önce`}</p><dl><dt>Çalışma saati</dt><dd>${esc(p.hours)}</dd><dt>Ücretsiz süre</dt><dd>${p.free?p.free+' dk':'Yok'}</dd>${s?`<dt>Yakın istasyon</dt><dd>${esc(s.n.n)}, ${esc(s.n.l.ad)}</dd>`:''}${x?.monthlyFee?`<dt>Aylık abonelik</dt><dd>${tl(x.monthlyFee)}</dd>`:''}${!x?'<dt>Tarife</dt><dd>Yükleniyor…</dd>':parseTariff(x.tariff).map(r=>`<dt>${esc(r.ad)}</dt><dd>${tl(r.tl)}</dd>`).join('')||'<dt>Tarife</dt><dd>Bilgi yok</dd>'}</dl>${x?.sample?'<p class="w" style="margin-bottom:12px">Tarife örnektir, bu otoparkın gerçek fiyatı değildir.</p>':''}<a class="b pri" target="_blank" rel="noopener" href="${gmaps(null,p.p,'driving')}">Google Haritalar ile git</a>`;$('bk').onclick=()=>{selId=null;D.hidden=true;$('lst').hidden=false}};draw(null);M?.go(p.p);const x=await svc.detail(p);if(selId===id)draw(x)}
+$('list').onclick=e=>{const b=e.target.closest('.p');if(b?.dataset.id)openPark(+b.dataset.id);else if(b?.dataset.dg)openDiger(b.dataset.dg);else if(b){const x=free.find(f=>f.id===b.dataset.free);x&&M?.go(x.p,16)}};$('chips').onclick=e=>{if(e.target.dataset.k){filt=e.target.dataset.k;drawParks()}};$('q').oninput=drawParks;
+
+// --- plan ---
+let myLoc=null;async function place(v){const q=fold(v.trim());if(!q)throw Error('Yer yaz.');if(v==='Konumum'&&myLoc)return{n:'Konumum',p:myLoc};
+ const all=[...PLACES.map(([n,p])=>({n,p})),...RAIL_STATIONS.map(s=>({n:s.n+' ('+s.l.ad+')',p:s.p})),...parks.map(p=>({n:p.name,p:p.p})),...free.map(f=>({n:f.name,p:f.p}))];
+ const x=all.find(a=>fold(a.n)===q);if(x)return x;if(cfg?.google){const g=await api('geocode',{q:v});if(g[0]&&g[0].p[0]>40.5&&g[0].p[0]<41.7)return g[0]}
+ const y=all.find(a=>fold(a.n).startsWith(q))||(q.length>2&&all.find(a=>fold(a.n).includes(q)));if(y)return y;throw Error(`"${v}" bulunamadı. Listeden bir semt ya da istasyon seç.`)}
+const hm=x=>new Date(x).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',hour12:false}),AD={araba:'Tamamen araba',karma:'Araba + aktarma',toplu:'Toplu taşıma'};
+const ozet=r=>`<div class="ozet"><div class="mut"><span></span><span style="text-align:right">toplam</span><span style="text-align:right">gidiş</span></div>${Object.keys(AD).map(k=>r.find(x=>x.mode===k)).filter(Boolean).map(x=>`<div class="${x===r[0]?'on':''}"><span>${AD[x.mode]}</span><b>${tl(x.tl)}</b><b>${Math.round(x.min)} dk</b></div>`).join('')}</div>`;
+const COL={yakit:['Yakıt','#ff7a55'],gecis:['Köprü/tünel','#ffc857'],otopark:['Otopark','#5aa9e6'],bilet:['Bilet','#58c48b']};
+function card(x,i,o,d){const sum=Object.values(x.parts).reduce((a,b)=>a+(b||0),0)||1,st=[];
+ if(x.mode==='toplu')x.segs.forEach(s=>st.push(seg(s)));else{st.push(`Arabayla ${x.km<1?'1':x.km.toFixed(0)} km, ${dk(x.driveMin)}${x.cross?', '+CROSS[x.cross].ad+' üzerinden':''}`);if(x.park)st.push(`<b>${esc(x.park.name)}</b>: ${x.park.free0?'ücretsiz, boş yer garantisi yok':x.park.bilinmez?'boş yer bilgisi yok':`${cfg?'şu an':'22:37 kaydında'} ${x.park.empty} boş yer`}`);if(x.segs)x.segs.forEach(s=>st.push(seg(s)));else if(x.walk>2&&x.park)st.push(`${dk(x.walk)} ${x.walk>19?'otobüs/yürüme':'yürüme'}`)}
+ const to=x.park?x.park.p:d.p;return`<article class="card${i?'':' best'}"><h3>${i?'':'En mantıklısı: '}${esc(x.title)}</h3><div class="nums"><span><b>${tl(x.tl)}</b> <small>toplam</small></span><span><b>${Math.round(x.min)}</b> <small>dk gidiş</small></span></div><p class="mut">Varış yaklaşık ${hm(x.varis)}${x.ret?`, dönüş ${Math.round(x.ret)} dk`:''}</p><div class="bar">${Object.entries(x.parts).filter(([,v])=>v>0).map(([k,v])=>`<i style="width:${v/sum*100}%;background:${COL[k][1]}"></i>`).join('')}</div><div class="leg">${Object.entries(x.parts).filter(([,v])=>v>0).map(([k,v])=>`<span style="--c:${COL[k][1]}">${COL[k][0]} ${tl(v)}</span>`).join('')}</div><ol class="steps">${st.map(s=>`<li>${s}</li>`).join('')}</ol>${x.warn.map(w=>`<p class="w">${esc(w)}</p>`).join('')}${x.sample?'<p class="w">Otopark ücreti örnek tarifeyle hesaplandı.</p>':''}<div class="row">${x.mode==='toplu'?`<a class="b${i?'':' pri'}" target="_blank" rel="noopener" href="${gmaps(o.p,d.p,'transit')}">Google Haritalar'da aç</a>`:`<a class="b${i?'':' pri'}" target="_blank" rel="noopener" href="${gmaps(o.p,to,'driving')}">${x.park?'Otoparka git':'Yola çık'}</a>${x.segs?`<a class="b" target="_blank" rel="noopener" href="${gmaps(x.park.p,d.p,'transit')}">Sonra toplu taşıma</a>`:''}`}<button type="button" class="b" data-m="${i}">Haritada göster</button></div></article>`}
+const seg=s=>s.kind==='yuru'?`${dk(Math.max(1,s.min||1))} ${s.aktarma?'aktarma':'yürü'}`:s.from?`${s.dep?`<span class="tm">${s.exact&&!s.hesap?'':'~'}${hm(s.dep)}</span> `:''}<b>${esc(s.line)}</b>: ${esc(s.from)} → ${esc(s.to)}${s.arr?`, varış ${s.exact&&!s.hesap?'':'~'}${hm(s.arr)}`:''}${s.sonra?.length?`<br><span class="mut">Kaçırırsan: ${s.sonra.map(hm).join(', ')}</span>`:s.aralik?`<br><span class="mut">Yaklaşık ${s.aralik} dakikada bir</span>`:''}`:`${esc(s.line)}, yaklaşık ${dk(s.min||0)} <span class="mut">(bekleme dahil tahmin)</span>`;
+async function run(e){e?.preventDefault();const R=$('res'),B=$('go');B.disabled=true;B.textContent='Hesaplanıyor…';try{
+ const o=await place($('from').value),d=await place($('to').value);if(hav(o.p,d.p)<.4)throw Error('Başlangıç ve varış aynı yer görünüyor.');
+ const t=new Date,[h,m]=($('when').value||'').split(':');let gun='şimdi çıkarsan';if(whenTouched&&h){t.setHours(+h,+m,0,0);gun='bugün '+$('when').value;if(t<Date.now()-5*6e4){t.setDate(t.getDate()+1);gun='yarın '+$('when').value}}else $('when').value=hm(t)
+ store.set('son',{from:$('from').value,to:$('to').value,stay:$('stay').value,round:$('round').checked});
+ const P=prices(),r=await plan({o:o.p,d:d.p,t,stay:+$('stay').value,round:$('round').checked,car,P,valueH,parks,free,svc,ariza,diger:[...diger,...await sokakGetir(d.p,true)]});if(!r.length)throw Error('Bu iki yer arasında öneri çıkaramadım.');last={r,o,d};
+ const est=r.some(x=>x.est),age=Math.floor((Date.now()-new Date(P.date))/864e5);
+ R.innerHTML=`<p class="mut">${esc(o.n)} → ${esc(d.n)}, ${gun}, ${$('round').checked?'gidiş-dönüş toplam ücret':'tek yön'}. ${esc(car.name)}${car.sec?'':' (Arabam sekmesinden kendi aracını seç)'}.</p>${ozet(r)}`+r.map((x,i)=>x.geri?'':card(x,i,o,d)).join('')+(r.some(x=>x.geri)?`<details><summary>Hem daha yavaş hem daha pahalı ${r.filter(x=>x.geri).length} seçenek</summary>${r.map((x,i)=>x.geri?card(x,i,o,d):'').join('')}</details>`:'')+`${r.some(x=>x.mode==='toplu')?'':`<p class="w">${t.getHours()>=1&&t.getHours()<6?'Bu saatte çalışan toplu taşıma bulamadım; gece otobüsleri dahil değil.':'Bu yolun otobüs hatları uygulamada yok.'}</p><a class="b" target="_blank" rel="noopener" href="${gmaps(o.p,d.p,'transit')}">Toplu taşımaya Google’da bak</a>`}<p class="mut">${est?'Vapur saatleri tarifeden; Marmaray ilk/son tren ve aralıktan; metro ve metrobüs sefer sıklığından; otobüs ve trafik tahminden. ':'Süreler Google trafik ve sefer bilgisinden. '}Yakıt hesabı ${tl(P[car.fuel])}/${car.fuel==='elektrik'?'kWh':'litre'} ve 100 km’de ${car.cons.toLocaleString('tr-TR')} ${car.fuel==='elektrik'?'kWh':'litre'} üzerinden.${P[car.fuel]?'':' <b class="w">Elektrik fiyatını Arabam sekmesine yaz.</b>'}${age>14?` <b class="w">Fiyatlar ${age} gün önce güncellendi, kontrol et.</b>`:''}${lastFail>Date.now()-6e4?' <b class="w">Google yanıt vermedi, bazı süreler tahmini.</b>':''}</p>`;show(0)
+}catch(x){R.innerHTML=`<p class="w" role="alert">${esc(x.message)}</p>`}finally{B.disabled=false;B.textContent='Hangisi mantıklı?'}}
+function show(i){const x=last.r[i],{o,d}=last,a=x.park?.p||d.p,L=[];if(x.mode!=='toplu')L.push({p:x.poly?.length?x.poly:[o.p,...(x.cross?[CROSS[x.cross].p]:[]),a],c:'#d63c17'});if(x.segs){const pts=[x.mode==='toplu'?o.p:a];for(const s of x.segs)if(s.from){const l=LINES.find(l=>l.id===s.id)||LINES.find(l=>l.ad===s.line),A=l?.st.findIndex(q=>q.n===s.from),B=l?.st.findIndex(q=>q.n===s.to);if(A>=0&&B>=0)pts.push(...(A<B?l.st.slice(A,B+1):l.st.slice(B,A+1).reverse()).map(q=>q.p))}pts.push(d.p);L.push({p:pts,c:'#0b7a8f',d:1})}M?.line(L)}
+// --- seferler sekmesi ---
+function drawSefer(){const L=$('sl');if(!L.options.length){L.innerHTML=LINES.filter(l=>l.id!=='MB').map(l=>`<option value="${l.id}">${esc(l.ad)}</option>`).join('');L.value='V2'}const l=LINE[L.value],fill=(el,def)=>{const v=el.dataset.l===l.id?el.value:def;el.dataset.l=l.id;el.innerHTML=l.st.map((s,i)=>`<option value="${i}">${esc(s.n)}</option>`).join('');el.value=v};fill($('sa'),0);fill($('sb'),l.st.length-1);const a=+$('sa').value,b=+$('sb').value,A=ariza.filter(x=>x.line===l.id).map(x=>`<p class="w">${esc(x.msg)}</p>`).join('');
+ if(a===b){$('sr').innerHTML='<p class="w">Biniş ve iniş aynı. Birini değiştir.</p>';return}const r=nextDeps(l,a,b,new Date,8);
+ $('sr').innerHTML=A+(!r.length?'<p class="w">Yakında sefer görünmüyor.</p>':r[0].exact?r.map(x=>{const m=Math.round((x.dep-Date.now())/6e4);return`<div class="nx"><b>${hm(x.dep)}</b><span>${m<120?m+' dk sonra':x.dep.toDateString()===new Date().toDateString()?'bugün':'yarın'}<br><span class="mut">Varış ${hm(x.arr)}</span></span></div>`}).join('')+`<p class="mut" style="margin-top:12px">${l.id==='MR'?'Marmaray ilk/son tren ve aralık bilgisinden hesaplandı; bir iki dakika oynayabilir.':l.id==='V3'?'2026-27 kış tarifesi. Pazar tarifesi farklı olabilir, iskeleden kontrol et.':'2026-27 kış tarifesi. Hava ve özel günlerde değişebilir.'}</p>`:`<div class="nx"><b>~${r[0].aralik} dk</b><span>aralıkla çalışır<br><span class="mut">Yolculuk yaklaşık ${Math.round((r[0].arr-r[0].dep)/6e4)} dk${FREQ[l.id]?`. İlk ${FREQ[l.id][0]}, son ${FREQ[l.id][1]}${FREQ[l.id][4]?'; cuma ve cumartesi gece boyu 30 dk’da bir':''}`:''}</span></span></div><p class="mut" style="margin-top:12px">Bu hatta dakikası belli kalkış listesi yok, sefer sıklığı gösteriliyor.</p>`)}
+for(const i of['sl','sa','sb'])$(i).onchange=drawSefer;setInterval(()=>{if(!$('sefer').hidden&&!document.activeElement?.closest('#sefer'))drawSefer()},3e4);
+$('when').oninput=()=>{whenTouched=!!$('when').value};
+$('f').onsubmit=run;$('res').onclick=e=>{const m=e.target.dataset.m;if(m!=null){show(+m);$('map').scrollIntoView({block:'center'})}};
+$('pri').onclick=e=>{const h=e.target.dataset.h;if(h){valueH=+h;store.set('oncelik',valueH);pri();if(last)run()}};const pri=()=>document.querySelectorAll('#pri button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===valueH));
+$('loc').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{myLoc=[p.coords.latitude,p.coords.longitude];$('from').value='Konumum';M?.go(myLoc,14)},()=>note('Konum alınamadı. Tarayıcıda konum iznini aç ya da semti yaz.'),{enableHighAccuracy:true,timeout:10000});
+
+// --- araba ve fiyat ayarları ---
+const FU={benzin:'Benzin',motorin:'Motorin',lpg:'LPG',elektrik:'Elektrik'},num=(id,l,v)=>`<label for="${id}">${l}<input id="${id}" inputmode="decimal" value="${String(v).replace('.',',')}"></label>`;
+function drawSet(){const P=prices();$('sf').innerHTML=`<h2>Arabam</h2><label for="cm">Model<select id="cm">${CARS.map((c,i)=>`<option value="${i}"${c[0]===car.name?' selected':''}>${esc(c[0])}</option>`).join('')}<option value="x"${CARS.some(c=>c[0]===car.name)?'':' selected'}>Listede yok, kendim yazacağım</option></select></label><div class="two"><label for="cf">Yakıt<select id="cf">${Object.entries(FU).map(([k,n])=>`<option value="${k}"${k===car.fuel?' selected':''}>${n}</option>`).join('')}</select></label>${num('cc','100 km tüketim',car.cons)}</div><p class="mut">Listedeki tüketimler yaklaşık değerdir. Yol bilgisayarındaki ortalamanı yazarsan hesap doğrulaşır.</p><h2 style="margin-top:14px">Fiyatlar</h2><p class="mut">Son güncelleme ${P.date.split('-').reverse().join('.')}. Değişince buradan düzelt.</p><div class="two">${num('p_benzin','Benzin ₺/litre',P.benzin)}${num('p_motorin','Motorin ₺/litre',P.motorin)}${num('p_lpg','LPG ₺/litre',P.lpg)}${num('p_elektrik','Elektrik ₺/kWh',P.elektrik)}${num('p_kopru','15 Temmuz / FSM',P.kopru)}${num('p_yss','Yavuz Sultan Selim',P.yss)}${num('p_avrasya','Avrasya gündüz',P.avrasya)}${num('p_avrasyaGece','Avrasya gece',P.avrasyaGece)}${num('p_bilet','Tam bilet',P.bilet)}</div><label class="chk" for="ky"><input type="checkbox" id="ky"${P.kopruIkiYon?' checked':''}>İki köprüde de her iki yön ücretli</label><p class="mut">İşaretsizse yalnızca Anadolu’dan Avrupa’ya geçiş ücretli sayılır.</p><button type="button" class="b" id="rst">Fiyatları başlangıca döndür</button>`;
+ $('rst').onclick=()=>{delete S.P;save();drawSet()}}
+const save=()=>{S.car=car;store.set('ayar',S)},pn=v=>{const n=parseFloat(String(v).replace(',','.'));return n>=0&&n<1e5?n:null};
+$('sf').onsubmit=e=>e.preventDefault();$('sf').onchange=e=>{const id=e.target.id,v=e.target.value;car.sec=true;if(id==='cm'){if(v==='x')car.name='Kendi aracım';else[car.name,car.fuel,car.cons]=CARS[v]}else if(id==='cf')car.fuel=v;else if(id==='cc'){const n=pn(v);if(n>0&&n<60)car.cons=n}else if(id==='ky'||id.startsWith('p_')){const n=id==='ky'?e.target.checked:pn(v);if(n!==null){const x=new Date;S.P={...S.P,[id==='ky'?'kopruIkiYon':id.slice(2)]:n,date:x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}}}save();drawSet();$(id)?.focus();if(last)run()};
+function drawFree(msg=''){$('freebox').innerHTML=`<h2>Ücretsiz park yerlerim</h2><p class="mut" style="margin:6px 0 12px">Bildiğin ücretsiz yerleri ekle; yol planında aktarma noktası olarak önerilir. Boş olduğunu kimse garanti edemez, tabelayı mutlaka kontrol et.</p><div class="row"><button type="button" class="b" id="fa">Haritadan yer ekle</button><button type="button" class="b" id="fo">Semtte sokak ara</button></div><div id="fm" style="margin-top:10px">${msg}</div>${free.map(x=>`<div class="card" style="margin-top:10px"><b>${esc(x.name)}</b><div class="row"><button class="b" type="button" data-full="${esc(x.id)}">${x.dolu&&Date.now()-x.dolu<36e5?'Boşaldı':'Şu an dolu'}</button><button class="b" type="button" data-del="${esc(x.id)}">Sil</button></div></div>`).join('')}`;
+ $('fa').onclick=()=>{picking=true;tab('park');note('Haritada ücretsiz yerin olduğu noktaya dokun.')};$('fo').onclick=()=>{filt='sokak';tab('park');$('det').hidden=true;$('lst').hidden=false;drawParks();$('q').focus()}}
+const sFree=()=>{store.set('free',free);drawParks()};$('freebox').onclick=e=>{const{full,del}=e.target.dataset;if(full){const x=free.find(f=>f.id===full);x.dolu=x.dolu&&Date.now()-x.dolu<36e5?0:Date.now()}else if(del)free=free.filter(f=>f.id!==del);else return;sFree();drawFree()};
+function onMap(p){if(!picking)return;picking=null;note('<form id="nf" class="place"><label for="nn">Bu yerin adı<input id="nn" maxlength="60" placeholder="Örneğin sahil yolu cebi" required></label><button class="b">Kaydet</button></form>');$('nn').focus();$('nf').onsubmit=e=>{e.preventDefault();free.push({id:'f'+Date.now(),name:$('nn').value.trim(),p});note('');filt='ucretsiz';sFree();drawFree()}}
+
+function tab(v){document.querySelector('main').dataset.v=v;for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===v);if(v==='sefer')drawSefer();for(const s of['plan','park','sefer','ayar'])$(s).hidden=s!==v;M?.size()}
+document.querySelector('nav').onclick=e=>{if(e.target.dataset.t){tab(e.target.dataset.t);scrollTo(0,0)}};
+addEventListener('claude:export',e=>e.detail.setRows('#list',shown().map(p=>({Otopark:p.name,İlçe:p.district,Boş:p.empty,Kapasite:p.cap,Saat:p.hours}))));
+(async()=>{pri();drawSet();const n=new Date;$('when').value=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');const l=store.get('son',{from:'Kartal',to:'Taksim',stay:'4',round:true});$('from').value=l.from;$('to').value=l.to;$('stay').value=l.stay;$('round').checked=l.round;$('yer').innerHTML=[...PLACES.map(x=>x[0]),...new Set(RAIL_STATIONS.map(s=>s.n+' ('+s.l.ad+')'))].map(x=>`<option value="${esc(x)}">`).join('');
+ if(/^https?:$/.test(location.protocol))try{const r=await fetch('/api/config');const j=await r.json();if(j.ok)cfg=j}catch{}
+ if(!cfg)try{await V.parks();cfg={dogrudan:true}}catch{}
+ if(cfg){$('loc').hidden=!navigator.geolocation;let k=null;if(cfg.google)try{k=(await api('mapkey')).key;if(k)M=await googleMap(k)}catch(e){note('Google haritası yüklenemedi, OpenStreetMap kullanılıyor.')}M||=leafletMap(true);if(cfg.kodGerek)note('Google anahtarı var ama APP_KODU yok. Kotanı korumak için Google kapalı tutuluyor.');await Promise.all([loadParks(),loadAriza()]);loadDiger();setInterval(()=>{if(!document.hidden){loadParks();loadAriza()}},12e4)}
+ else{M=leafletMap(false);ariza=[{line:'M7',msg:'Nurtepe-Çağlayan arası mekik sefer (Metro İstanbul, 21.12.2026 kaydı).'}];parks=SNAP.map(toPark);loadDiger();$('stat').innerHTML='Önizleme<br>'+SNAP_TIME+' kaydı';note('Önizleme: otopark sayıları '+SNAP_TIME+' kaydından, süreler tahmini. Canlı veriye bu sayfadan ulaşılamıyor.');drawParks()}
+ drawFree();run()})();
+}</script></body></html>
