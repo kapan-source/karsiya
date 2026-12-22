@@ -70,7 +70,9 @@ async def kos(g, sayac=SAYI):
         await g.select_option('#sl', h); t = await g.inner_text('#sr')
         if len(t) < 10 or re.search('NaN|undefined|Invalid', t): HATA.append(f'Seferler bozuk: {h}')
     await g.click('[data-t=ayar]')
-    if not await g.locator('#cm option').count(): HATA.append('Araba listesi boş')
+    if not await g.locator('#ca').count(): await g.click('#arac [data-git=ara]')
+    await g.fill('#ca', 'bmw')
+    if await g.locator('#cl button').count() < 15: HATA.append('Araba araması çalışmıyor')
     return durum
 
 async def main():
