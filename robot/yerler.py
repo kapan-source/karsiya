@@ -41,7 +41,7 @@ def main():
     def ilce(y, x):
         for r in range(0, 6):
             L = [d for i in range(-r, r + 1) for j in range(-r, r + 1) for d in kova.get((int(y * 50) + i, int(x * 50) + j), ())]
-            if L: return min(L, key=lambda d: (d[0] - y) ** 2 + ((d[1] - x) * .76) ** 2)[2]
+            if L: return min(L, key=lambda d: (d[0] - y) ** 2 + ((d[1] - x) * .76) ** 2)[2].replace('ADALAR', 'Adalar')
         return ''
     E = oku(sys.argv[1])
     gor, Y = set(), []
@@ -66,10 +66,15 @@ def main():
         return I.index(i)
     out = {'t': time.strftime('%Y-%m-%d'), 'kaynak': '© OpenStreetMap katkıcıları (ODbL)', 'kat': KAT, 'ilce': I,
            'y': [[a, no(ilce(y, x)), k, round(y * 1e4), round(x * 1e4)] + ([es] if es else []) for a, k, y, x, es in S]}
-    try: eski = len(json.load(open('yerler.json'))['y'])
-    except (OSError, ValueError): eski = 0
+    eski = 0
+    for ad in ('yerler.json', 'yerler2.json'):
+        try: eski += len(json.load(open(ad))['y'])
+        except (OSError, ValueError): pass
     if len(S) < .7 * eski: sys.exit('Yer sayısı çok düştü, eski liste korunuyor')
-    json.dump(out, open('yerler.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    # Telefonda önce küçük dosya (önemli yerler), arkadan sokak + dükkân + bina gelir
+    hep = out['y']
+    for ad, sec in (('yerler.json', lambda k: k not in (13, 15, 16)), ('yerler2.json', lambda k: k in (13, 15, 16))):
+        json.dump({**out, 'y': [y for y in hep if sec(y[2])]}, open(ad, 'w'), ensure_ascii=False, separators=(',', ':'))
     print('yer', len(S), collections.Counter(KAT[y[1]] for y in S).most_common(), 'boyut', os.path.getsize('yerler.json'))
     for a in ('ayazağa', 'cevahir', 'zorlu'): print([y[:2] + [y[4]] for y in S if a in kucuk(y[0])][:8])
 main()
