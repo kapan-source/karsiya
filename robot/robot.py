@@ -13,7 +13,7 @@ async def yol_dene(g, a, b, saat, kalis, gd):
     ad = f'{a} → {b}, {saat}, {kalis} saat' + (', gidiş-dönüş' if gd else ', tek yön')
     await g.evaluate("()=>{document.querySelector('#ayr').open=true}")
     await g.fill('#from', a); await g.fill('#to', b); await g.fill('#when', saat)
-    await g.select_option('#stay', kalis); await g.set_checked('#round', gd)
+    await g.set_checked('#round', gd); await g.select_option('#stay', kalis)
     await g.evaluate("document.querySelector('#res').innerHTML=''")
     await g.click('#go')
     try: await g.wait_for_selector('#res .card, #res [role=alert]', state='attached', timeout=30000)
