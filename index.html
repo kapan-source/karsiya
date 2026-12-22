@@ -349,6 +349,8 @@ function yerAra(L,yazi,fold,adet=7){const q=sade(yazi,fold).trim();if(q.length<2
   if(T.length>1&&S.length<3)for(const[yer,kal]of[[T.slice(-1),T.slice(0,-1)],[T.slice(-2),T.slice(0,-2)],[T.slice(0,1),T.slice(1)]]){if(!kal.length||!yer.length)continue;const m=L.find(x=>x.b&&x.k===' '+yer.join(' ')+' ')||L.find(x=>x.t===0&&x.k.startsWith(' '+yer.join(' ')+' '));if(!m)continue;
     for(const x of L){if(!kal.every(t=>x.k.includes(' '+t)))continue;const u=Math.hypot((x.p[0]-m.p[0])*111,(x.p[1]-m.p[1])*84);if(u<2.5)S.push([x.w+u*3+4,x])}if(S.length)break}
   if(!S.length)for(const x of L){const W=x.h.trim().split(' ');if(T.every(t=>W.some(w=>w.startsWith(t)||(t.length>4&&(yakinYazim(t,w)||yakinYazim(t,w.slice(0,t.length)))))))puan(x,3)}
+  // Kapı numarası listede yoktur: numarasız sokağı öner
+  if(!S.length&&/\d/.test(q)&&T.length>1&&!T.every(t=>/^\d+$/.test(t)))return yerAra(L,T.filter(t=>!/^\d+[a-z]?$/.test(t)&&t!=='no').join(' '),fold,adet).map(x=>({...x,yaklasik:1}));
   S.sort((a,b)=>a[0]-b[0]);const out=[];for(const[,x]of S){if(out.some(y=>fold(y.n)===fold(x.n)&&(y.a===x.a||Math.hypot(y.p[0]-x.p[0],(y.p[1]-x.p[1])*.76)<.008)))continue;out.push(x);if(out.length>=adet)break}return out}
 </script><script>// Örnek kayıt: api.ibb.gov.tr/ispark/Park, 21.12.2026 22:37 (tam liste). Yalnızca sunucusuz önizlemede kullanılır.
 const SNAP_TIME='21.12.2026 22:37';
@@ -750,15 +752,16 @@ async function place(v,id){const q=fold(v.trim());if(!q)throw Error('Yer yaz.');
  if(secim[id]?.v===v)return{n:secim[id].n,p:secim[id].p};
  const x=temelYer().find(a=>fold(a.n)===q);if(x)return{n:x.n,p:x.p};if(cfg?.google){const g=await api('geocode',{q:v});if(g[0]&&g[0].p[0]>40.5&&g[0].p[0]<41.7)return g[0]}
  const tam=await Promise.race([yerHepsi(),new Promise(ok=>setTimeout(ok,8000))]);if(!tam&&!YER)yerKurul();
- const y=yerAra(YER,v,fold,1)[0];if(y){if(id&&$(id).value===v)sec(id,y);return{n:yazi(y),p:y.p}}
+ const y=yerAra(YER,v,fold,1)[0];if(y&&!y.yaklasik){if(id&&$(id).value===v)sec(id,y);return{n:yazi(y),p:y.p}}
  // Listemizde yoksa (ör. kapı numaralı adres) bir kez OpenStreetMap adres aramasına sorulur
  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=tr&accept-language=tr&bounded=1&viewbox=27.9,41.65,29.95,40.75&q='+encodeURIComponent(v),{signal:AbortSignal.timeout(6000)}),g=(await r.json())[0];if(g){const x={n:g.display_name.split(', ').slice(0,3).join(', ').slice(0,70),p:[+g.lat,+g.lon],a:'Adres'};if(id&&$(id).value===v)sec(id,x);return{n:x.n,p:x.p}}}catch(e){console.warn('adres',e)}
+ if(y){if(id&&$(id).value===v)sec(id,y);return{n:yazi(y),p:y.p}}
  throw Error(`"${v}" bulunamadı. ${tam?'Başka türlü yazmayı ya da yakındaki bir yeri dene.':'Yer listesi yüklenemedi, internetini kontrol et.'}`)}
 // Yazdıkça öneri
 for(const[id,ul]of[['from','onf'],['to','ont']]){const I=$(id),U=$(ul);let R=[],ak=-1;
  const kapat=()=>{U.hidden=true;I.setAttribute('aria-expanded','false');I.removeAttribute('aria-activedescendant');ak=-1};
  const ciz=odak=>{const v=I.value.trim(),bos=!v||odak===true||(secim[id]?.v===I.value);if(!YER)yerKurul();R=bos?store.get('gecmis',[]).filter(g=>g.n!==I.value).map(g=>({...g,gec:1})):yerAra(YER,v,fold);
-  U.innerHTML=R.map((x,i)=>`<li role="option" id="${ul}${i}" data-i="${i}" aria-selected="false"><b>${esc(x.n)}</b><span class="mut">${esc(x.gec?'Son aradığın'+(x.a?' · '+x.a:''):x.a||'')}</span></li>`).join('')||(v.length>2&&!bos?`<li class="mut" aria-disabled="true">${yerJ.length>1?'Bulamadım. Başka türlü yazmayı dene.':'Yerler yükleniyor…'}</li>`:'');U.hidden=!U.innerHTML;I.setAttribute('aria-expanded',String(!U.hidden));ak=-1};
+  U.innerHTML=R.map((x,i)=>`<li role="option" id="${ul}${i}" data-i="${i}" aria-selected="false"><b>${esc(x.n)}</b><span class="mut">${esc(x.gec?'Son aradığın'+(x.a?' · '+x.a:''):x.a||'')}</span></li>`).join('')||(v.length>2&&!bos?`<li class="mut" aria-disabled="true">${yerJ.length>1?'Listede yok. “Hangisi mantıklı?” dersen adres olarak ararım.':'Yerler yükleniyor…'}</li>`:'');U.hidden=!U.innerHTML;I.setAttribute('aria-expanded',String(!U.hidden));ak=-1};
  const al=i=>{if(R[i]){sec(id,R[i]);kapat();if(id==='from'&&!$('to').value)$('to').focus();else I.blur()}};
  let z,yazdi=false;I.addEventListener('input',()=>{yazdi=true;clearTimeout(z);z=setTimeout(()=>ciz(),120)});
  I.addEventListener('focus',()=>{yazdi=false;I.select();const yenile=ok=>{if(ok&&document.activeElement===I&&I.value.trim()&&secim[id]?.v!==I.value&&yazdi)ciz()};yerYukle().then(yenile);yerHepsi().then(yenile);ciz(true)});

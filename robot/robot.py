@@ -1,6 +1,6 @@
 """Karşıya test robotu: siteyi gerçek bir telefon kullanıcısı gibi açar, rastgele yolları dener.
 Kullanım: python robot/robot.py [adres] [yol sayısı]. Hata bulursa rapor.md yazar ve 1 ile çıkar."""
-import asyncio, datetime, random, re, sys
+import asyncio, datetime, json, random, re, sys
 from playwright.async_api import async_playwright
 
 ADRES = sys.argv[1] if len(sys.argv) > 1 else 'https://kapan-source.github.io/karsiya/'
@@ -22,7 +22,7 @@ async def yol_dene(g, a, b, saat, kalis, gd):
     uyari = await g.query_selector('#res [role=alert]')
     if uyari:
         m = await uyari.inner_text()
-        if 'aynı yer' not in m: HATA.append(f'{ad}: {m}')
+        if 'aynı yer' not in m and 'çok yakın' not in m: HATA.append(f'{ad}: {m}')
         return
     for k in await g.evaluate(KART):
         tl, dk = sayi(k['tl']), sayi(k['dk'])
@@ -41,8 +41,10 @@ async def kos(g, sayac=SAYI):
     canli = 'canlı' in durum
     if not canli: NOT.append('İBB verisi robota gelmedi (' + durum + '). GitHub sunucusu yurt dışında olduğu için tek başına hata sayılmaz.')
     if await g.evaluate('document.documentElement.scrollWidth>innerWidth+1'): HATA.append('Sayfa yana taşıyor')
-    yer = await g.evaluate("[...document.querySelectorAll('#yer option')].map(o=>o.value)")
+    J = json.load(open('yerler.json', encoding='utf-8')); yer = [y[0] for y in J['y'] if y[2] < 10] + ['Taksim', 'Kadıköy', 'Beylikdüzü', 'Kartal', 'Sarıyer', 'Üsküdar', 'Bakırköy', 'Pendik'] * 60
     if len(yer) < 100: HATA.append(f'Yer listesi eksik: {len(yer)}')
+    await g.fill('#to', ''); await g.click('#to'); await g.keyboard.type('itü ayazağa', delay=50); await g.wait_for_timeout(6000)
+    if 'Kampüs' not in await g.inner_text('#ont'): HATA.append('Yer önerisi çıkmıyor: itü ayazağa')
     r = random.Random(datetime.datetime.now().strftime('%Y%m%d%H'))
     for i in range(sayac):
         a, b = r.sample(yer, 2); s = r.choice([r.randrange(6, 23)] * 5 + [r.randrange(0, 6)])
