@@ -1,5 +1,8 @@
 name: Kapı numaraları
 on:
+  schedule:
+    - cron: '20 3 7 1,4,7,10 *'
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['robot/kapi.py', '.github/workflows/kapi.yml']
@@ -18,3 +21,10 @@ jobs:
           osmium tags-filter -o /tmp/k.pbf /tmp/ist.pbf nwr/addr:housenumber
           osmium export -u type_id -f geojsonseq -o /tmp/k.seq /tmp/k.pbf
       - run: python3 -u robot/kapi.py /tmp/k.seq
+      - run: |
+          git config user.name 'Karşıya robotu'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A kapi
+          git diff --cached --quiet && exit 0
+          git commit -qm "Bina numaraları yenilendi"
+          git pull --rebase origin main && git push
