@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>deneme</title><pre id="o">basladi</pre><script>
+const B='https://api.ibb.gov.tr/iett/',o=document.getElementById('o');
+const soap=(m,a)=>`<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><${m} xmlns="http://tempuri.org/">${Object.entries(a).map(([k,v])=>`<${k}>${v}</${k}>`).join('')}</${m}></soap:Body></soap:Envelope>`;
+const S=(yol,m,a={})=>[m,B+yol,{method:'POST',headers:{'Content-Type':'text/xml; charset=utf-8',SOAPAction:'"http://tempuri.org/'+m+'"'},body:soap(m,a)}];
+const F=(yol,m,a={})=>[m+' form',B+yol+'/'+m,{method:'POST',body:new URLSearchParams(a)}];
+const G='UlasimAnaVeri/HatDurakGuzergah.asmx',P='UlasimAnaVeri/PlanlananSeferSaati.asmx',K='FiloDurum/SeferGerceklesme.asmx',I='ibb/ibb.asmx';
+const T=[S(G,'GetHat_json',{HatKodu:'D61'}),F(G,'GetHat_json',{HatKodu:'D61'}),S(G,'GetDurak_json',{DurakKodu:'220602'}),S(I,'DurakDetay_GYY',{hat_kodu:'D61'}),S(P,'GetPlanlananSeferSaati_json',{HatKodu:'D61'}),S(K,'GetHatOtoKonum_json',{HatKodu:'D61'}),S(K,'GetFiloAracKonum_json'),
+['iett search','https://iett.istanbul/tr/RouteStation/GetSearchItems?key=D61&langid=1'],['iett varis','https://iett.istanbul/tr/RouteStation/GetStationInfo?dcode=220602&langid=1'],['iett otobus','https://iett.istanbul/tr/RouteStation/GetBusLocation?hatkodu=D61'],
+['gtfs paket','https://data.ibb.gov.tr/api/3/action/package_show?id=public-transport-gtfs-data']];
+(async()=>{let s='';for(const[n,u,p]of T){const t=performance.now();try{const r=await fetch(u,{...p,signal:AbortSignal.timeout(25000)}),x=await r.text();s+=`## ${n} ${r.status} ${x.length}b ${Math.round(performance.now()-t)}ms\n${n==='gtfs paket'&&r.ok?JSON.parse(x).result.resources.map(q=>[q.name,q.format,q.last_modified,q.url].join(' | ')).join('\n').slice(0,3500):x.slice(0,650)}\n`}catch(e){s+=`## ${n} HATA ${e} ${Math.round(performance.now()-t)}ms\n`}o.textContent=s}o.textContent=s+'BITTI'})()
+</script>
