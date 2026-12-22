@@ -15,9 +15,16 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
       - run: |
-          for u in "https://photon.komoot.io/api/?q=it%C3%BC%20ayaza%C4%9Fa&limit=3" "https://nominatim.openstreetmap.org/search?q=it%C3%BC%20ayaza%C4%9Fa&format=jsonv2&limit=3&countrycodes=tr"; do curl -sS -m 20 -A 'Karsiya/1.0 (+https://github.com/kapan-source/karsiya)' -H 'Origin: https://kapan-source.github.io' -D - "$u" | head -c 1800; echo; done || true
-      - run: python3 -u robot/yerler.py
+          curl -fsSL --retry 5 --retry-delay 30 -o /tmp/tr.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
+          curl -fsS --retry 5 --retry-delay 10 -A 'Karsiya/1.0 (+https://github.com/kapan-source/karsiya)' -o /tmp/il.json 'https://nominatim.openstreetmap.org/lookup?osm_ids=R223474&format=geojson&polygon_geojson=1&polygon_threshold=0.001'
+          python3 -c "import json;j=json.load(open('/tmp/il.json'));f=j['features'][0];print(f['properties']['display_name'],f['geometry']['type']);assert 'İstanbul' in f['properties']['display_name'];json.dump({'type':'FeatureCollection','features':[{'type':'Feature','properties':{},'geometry':f['geometry']}]},open('/tmp/p.geojson','w'))"
+          osmium extract -p /tmp/p.geojson -s smart -o /tmp/ist.pbf /tmp/tr.pbf
+          osmium tags-filter -o /tmp/ad.pbf /tmp/ist.pbf nwr/name
+          osmium export -u type_id -f geojsonseq -o /tmp/ad.seq /tmp/ad.pbf
+          ls -la /tmp/*.pbf /tmp/ad.seq
+      - run: python3 -u robot/yerler.py /tmp/ad.seq
       - run: |
           git config user.name 'Karşıya robotu'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

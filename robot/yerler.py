@@ -1,18 +1,16 @@
 """İstanbul'daki adlı yerleri OpenStreetMap'ten toplar -> yerler.json  (© OpenStreetMap katkıcıları, ODbL)"""
-import collections, json, math, os, re, sys, time, urllib.parse as Q, urllib.request as U
-UA = {'User-Agent': 'Karsiya/1.0 (+https://github.com/kapan-source/karsiya)'}
-SUNUCU = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
-ALAN = 'area["ISO3166-2"="TR-34"]->.a;'
-def sor(q):
-    for k in range(9):
-        try:
-            r = U.urlopen(U.Request(SUNUCU[k % 3], data=Q.urlencode({'data': '[out:json][timeout:280][maxsize:900000000];' + ALAN + q}).encode(), headers=UA), timeout=300)
-            j = json.load(r)
-            if j.get('elements') and 'error' not in str(j.get('remark', '')): return j['elements']
-            print('boş', j.get('remark'))
-        except Exception as e: print('deneme', k, e)
-        time.sleep(20 + 10 * k)
-    sys.exit('Overpass yanıt vermedi')
+import collections, json, math, os, re, sys, time
+def oku(dosya):
+    """osmium export (geojsonseq) satırları -> etiket + orta nokta"""
+    for l in open(dosya, encoding='utf-8'):
+        l = l.lstrip('\x1e').strip()
+        if not l: continue
+        f = json.loads(l); B = [180, 90, -180, -90]
+        def gez(c):
+            if isinstance(c[0], (int, float)): B[0] = min(B[0], c[0]); B[1] = min(B[1], c[1]); B[2] = max(B[2], c[0]); B[3] = max(B[3], c[1])
+            else:
+                for x in c: gez(x)
+        gez(f['geometry']['coordinates']); yield {'type': f['geometry']['type'], 'id': f.get('id'), 'tags': f['properties'], 'lat': (B[1] + B[3]) / 2, 'lon': (B[0] + B[2]) / 2}
 # kategori: (etiket, izin verilen değerler (None = hepsi), sıra puanı, görünen ad)
 KAT = ['Mahalle', 'Üniversite', 'Hastane', 'AVM', 'İskele / terminal', 'Gezilecek yer', 'Stadyum / salon', 'Okul', 'Park', 'Kültür', 'Otel', 'Kamu', 'Cami / ibadet', 'Cadde / sokak', 'Yeme içme', 'Dükkân', 'Site / bina', 'Yer']
 def kat(t):
@@ -45,18 +43,14 @@ def main():
             L = [d for i in range(-r, r + 1) for j in range(-r, r + 1) for d in kova.get((int(y * 50) + i, int(x * 50) + j), ())]
             if L: return min(L, key=lambda d: (d[0] - y) ** 2 + ((d[1] - x) * .76) ** 2)[2]
         return ''
-    E = []
-    for q in ['nwr["name"]["amenity"](area.a);out center tags;', 'nwr["name"]["shop"](area.a);out center tags;',
-              '(nwr["name"]["tourism"](area.a);nwr["name"]["leisure"](area.a);nwr["name"]["historic"](area.a);nwr["name"]["healthcare"](area.a);nwr["name"]["office"](area.a);nwr["name"]["aeroway"](area.a););out center tags;',
-              '(nwr["name"]["place"](area.a);nwr["name"]["landuse"](area.a);nwr["name"]["natural"](area.a);nwr["name"]["building"](area.a);nwr["name"]["man_made"](area.a);relation["name"]["boundary"="administrative"]["admin_level"="8"](area.a););out center tags;',
-              'way["name"]["highway"](area.a);out center tags;']:
-        e = sor(q); print(len(e), q[:60]); E += e; time.sleep(10)
+    E = oku(sys.argv[1])
     gor, Y = set(), []
     for e in E:
-        t = e['tags']; id_ = (e['type'], e['id'])
-        if id_ in gor: continue
-        gor.add(id_); c = e.get('center') or e; ad = re.sub(r'\s+', ' ', t['name']).strip()
-        k = 0 if t.get('boundary') == 'administrative' else kat(t)
+        t = e['tags']; id_ = e['id']
+        if id_ in gor or 'name' not in t: continue
+        gor.add(id_); c = e; ad = re.sub(r'\s+', ' ', t['name']).strip()
+        
+        k = (0 if t.get('admin_level') in ('6', '8') else None) if t.get('boundary') == 'administrative' else kat(t)
         if k is None or 'lat' not in c or not 2 < len(ad) < 90 or not re.search(r'[^\W\d_]{2}', ad): continue
         es = [t[x] for x in ('short_name', 'alt_name', 'official_name', 'name:tr', 'old_name', 'loc_name') if t.get(x) and kucuk(t[x]) != kucuk(ad)]
         Y.append([ad, k, c['lat'], c['lon'], ' '.join(dict.fromkeys(es))[:90]])
