@@ -7,16 +7,23 @@ jobs:
     timeout-minutes: 15
     steps:
       - run: |
-          for u in "https://iett.istanbul/RouteDetail?hkod=16D" "https://api.ibb.gov.tr/ispark/Park" "https://data.ibb.gov.tr/dataset/public-transport-gtfs-data"; do curl -sS -m 25 -o /tmp/x -w "ZZ %{http_code} %{size_download}b %{time_total}s $u\n" "$u" 2>&1 | sed 's/^curl/ZZ curl/'; done
-          grep -oE "(url|get|post)[:(] *['\"][^'\"]{4,90}" /tmp/x | sort -u | head | sed 's/^/ZZ /' || true
-          Q='[out:json][timeout:170];area["ISO3166-2"="TR-34"]->.a;rel(area.a)[type=route][route=bus];out body;node(r);out skel;'
-          for s in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass.kumi.systems/api/interpreter; do
-            curl -sS -m 200 -A karsiya-otobus --data-urlencode "data=$Q" -o /tmp/o.json -w "ZZ %{http_code} %{size_download}b %{time_total}s $s\n" $s && python3 - <<'P' && break
-          import json,collections
-          j=json.load(open('/tmp/o.json'));R=[e for e in j['elements'] if e['type']=='relation'];N={e['id'] for e in j['elements'] if e['type']=='node'}
-          print('ZZ hat',len(R),'node',len(N),'ref',len({r['tags'].get('ref') for r in R}),j.get('remark'))
-          c=[sum(m['type']=='node' for m in r['members']) for r in R];print('ZZ duraksiz',sum(x<3 for x in c),'ort',sum(c)/max(1,len(c)))
-          for k in('16D','D61','34AS','129T','E-3','E3','500T','14B','28T'):print('ZZ',k,[(r['tags'].get('from'),r['tags'].get('to'),sum(m['type']=='node' for m in r['members']),r['tags'].get('operator')) for r in R if r['tags'].get('ref')==k])
-          print('ZZ op',collections.Counter(r['tags'].get('operator') for r in R).most_common(8));assert R
+          cat > a.py <<'P'
+          import urllib.request as U,urllib.parse as Q,re,json
+          B='https://iett.istanbul'
+          def g(p,d=None,m='GET'):
+              h={'User-Agent':'Karsiya/1.0 (+https://github.com/kapan-source/karsiya)','X-Requested-With':'XMLHttpRequest'}
+              u=B+p;b=None
+              if d and m=='GET':u+='?'+Q.urlencode(d)
+              elif d:b=Q.urlencode(d).encode()
+              try:
+                  r=U.urlopen(U.Request(u,data=b,headers=h,method=m),timeout=30);return r.status,r.read().decode('utf-8','replace')
+              except Exception as e:return 'ERR',str(e)
+          def z(*a):
+              for l in ' '.join(map(str,a)).split('\n'):print('ZZ',l[:700])
+          s,t=g('/RouteDetail',{'hkod':'16D'})
+          for m in re.finditer(r'RouteStation/(GetAllRoute|GetStationForRoute|GetScheduledDepartureTimes|GetLineStatus|GetSearchItems)',t):z('#####',m[1]);z(re.sub(r'\s+',' ',t[max(0,m.start()-250):m.start()+650]))
+          for p,d in [('GetSearchItems',{'key':'16','langid':1}),('GetAllRoute',{'rcode':'16D','langid':1}),('GetStationForRoute',{'hatkod':'16D','hatstart':'16D','langid':1}),('GetScheduledDepartureTimes',{'hatkod':'16D','langid':1})]:
+              for m in('GET','POST'):
+                  s,x=g('/tr/RouteStation/'+p,d,m);z('=====',p,m,s,len(x));z(re.sub(r'\s+',' ',x)[:650])
           P
-          done
+          python3 a.py
