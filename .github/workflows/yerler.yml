@@ -1,0 +1,27 @@
+name: Yer listesi
+on:
+  schedule:
+    - cron: '40 1 3 * *'   # her ayın 3'ü 04:40
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['robot/yerler.py', '.github/workflows/yerler.yml']
+permissions:
+  contents: write
+concurrency: yerler
+jobs:
+  topla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for u in "https://photon.komoot.io/api/?q=it%C3%BC%20ayaza%C4%9Fa&limit=3" "https://nominatim.openstreetmap.org/search?q=it%C3%BC%20ayaza%C4%9Fa&format=jsonv2&limit=3&countrycodes=tr"; do curl -sS -m 20 -A 'Karsiya/1.0 (+https://github.com/kapan-source/karsiya)' -H 'Origin: https://kapan-source.github.io' -D - "$u" | head -c 1800; echo; done || true
+      - run: python3 -u robot/yerler.py
+      - run: |
+          git config user.name 'Karşıya robotu'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add yerler.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Yer listesi yenilendi"
+          git pull --rebase origin main && git push
