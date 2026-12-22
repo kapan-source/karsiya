@@ -6,30 +6,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          cat > a.py <<'P'
-          import urllib.request as U,urllib.parse as Q,re,json
-          B='https://iett.istanbul'
-          def g(p,d=None,m='GET'):
-              h={'User-Agent':'Karsiya/1.0 (+https://github.com/kapan-source/karsiya)','X-Requested-With':'XMLHttpRequest'}
-              u=B+p;b=None
-              if d and m=='GET':u+='?'+Q.urlencode(d)
-              elif d:b=Q.urlencode(d).encode()
-              try:
-                  r=U.urlopen(U.Request(u,data=b,headers=h,method=m),timeout=30);return r.status,r.read().decode('utf-8','replace')
-              except Exception as e:return 'ERR',str(e)
-          def z(*a):
-              for l in ' '.join(map(str,a)).split('\n'):print('ZZ',l[:700])
-          s,t=g('/RouteDetail',{'hkod':'16D'})
-          for k in('shatbasi','shatsonu','getPlanlananSeferSaati','getMetobusFrekans','hstart','hend','hkod'):
-              for m in list(re.finditer(r'(var|let|const)\s+'+k+r'\b',t))[:2]:z('VAR',k,re.sub(r'\s+',' ',t[m.start():m.start()+400]))
-          s,x=g('/tr/RouteStation/GetSearchItems',{'key':'16','langid':1});L=json.loads(x)['list'];z('N',len(L),'hat',sum(not e['Stationcode'] for e in L));z(*[json.dumps(e,ensure_ascii=False) for e in L if e['Stationcode']][:4])
-          for k in('A','','KADIKÖY'):
-              s,x=g('/tr/RouteStation/GetSearchItems',{'key':k,'langid':1})
-              try:L=json.loads(x)['list'];z('key',repr(k),len(L),sum(not e['Stationcode'] for e in L),len({e['Code'] for e in L}))
-              except Exception as e:z('key',repr(k),s,x[:200])
-          s,t=g('/StationDetail',{'dkod':'284711','stationname':'x'});z('STATION',s,len(t))
-          for m in re.finditer(r'RouteStation/(\w+)',t):z('#####',m[1]);z(re.sub(r'\s+',' ',t[max(0,m.start()-150):m.start()+450]))
-          for m in list(re.finditer(r'(?i)(enlem|boylam|latitude|longitude|lat\b|lng\b|41\.\d{4}|40\.\d{4}|29\.\d{4})',t))[:12]:z('KOORD',re.sub(r'\s+',' ',t[max(0,m.start()-80):m.start()+120]))
+          time python3 robot/otobus.py 12 400 2>&1 | sed 's/^/ZZ /'
+          python3 - <<'P'
+          import json
+          j=json.load(open('otobus.json'))
+          for k,h in j['hat'].items():print('ZZ',k,h['n'],[len(y) for y in h['y']],h['k'],[[len(g) for g in y] for y in h['s']],h['s'][0][0][:4] if h['s'] else '')
+          print('ZZ',list(j['durak'].items())[:4])
           P
-          python3 a.py
+          curl -s "https://iett.istanbul/tr/RouteStation/GetStationInfo?dcode=220602&langid=1" | tr -s ' \n' ' ' | head -c 1500 | sed 's/^/ZZ CANLI /'
