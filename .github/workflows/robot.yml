@@ -1,0 +1,36 @@
+name: Test robotu
+on:
+  schedule:
+    - cron: '23 5 * * *'   # her gün 08:23
+    - cron: '41 15 * * *'  # her gün 18:41
+  workflow_dispatch:
+  push:
+    paths: ['index.html', 'robot/**', '.github/workflows/robot.yml']
+permissions:
+  contents: read
+  issues: write
+concurrency: robot
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright && playwright install --with-deps chromium
+      - if: github.event_name == 'push'
+        run: sleep 120   # yeni sürüm yayına çıksın
+      - id: test
+        continue-on-error: true
+        run: python robot/robot.py
+      - run: cat rapor.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - name: Sorun varsa kayıt aç
+        if: steps.test.outcome == 'failure'
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          no=$(gh issue list --state open --search 'Test robotu sorun buldu in:title' --json number --jq '.[0].number // empty')
+          if [ -n "$no" ]; then gh issue comment "$no" --body-file rapor.md
+          else gh issue create --title 'Test robotu sorun buldu' --body-file rapor.md; fi
+          exit 1
