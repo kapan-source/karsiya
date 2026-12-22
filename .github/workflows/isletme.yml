@@ -1,0 +1,19 @@
+name: İşletme listesi
+on:
+  schedule:
+    - cron: '20 2 5 * *'   # her ayın 5'i 05:20
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['robot/isletme.py', '.github/workflows/isletme.yml']
+permissions:
+  contents: write
+concurrency: isletme
+jobs:
+  topla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q duckdb
+      - run: python3 -u robot/isletme.py
